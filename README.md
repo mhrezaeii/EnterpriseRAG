@@ -11,7 +11,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - SQLAlchemy 2 async persistence layer.
 - Initial PostgreSQL schema for tenants, users, memberships, collections, documents, and document versions.
 - Alembic migration `0001_initial`.
-- Tenant-scoped collection create/list endpoints.
+- Email/password registration and login with Argon2 password hashing and signed JWT access tokens.\n- Tenant membership is revalidated on authenticated requests.\n- Tenant-scoped collection create/list endpoints.
 - Docker Compose development environment.
 - Pytest checks for health, request validation, and identity-context validation.
 - GitHub Actions backend test workflow.
@@ -25,7 +25,7 @@ docker compose up --build
 
 The API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`.
 
-For local development only, collection endpoints accept `X-Tenant-Id` and `X-User-Id` UUID headers. This is a temporary identity stub, **not authentication**. It is disabled when `ENVIRONMENT` is not `development`. Do not expose this configuration to an untrusted network.
+Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints. Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
 
 Run backend tests:
 ```bash
