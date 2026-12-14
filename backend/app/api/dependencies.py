@@ -63,7 +63,7 @@ async def accessible_collection_ids(session: AsyncSession, context: TenantContex
         select(CollectionGrant.collection_id).where(
             CollectionGrant.tenant_id == context.tenant_id,
             CollectionGrant.user_id == context.user_id,
-            CollectionGrant.permission.in_(["read", "write", "manage"]),
+            CollectionGrant.permission.in_(["read", "write"]),
         )
     )
     return list(result.all())
@@ -77,9 +77,8 @@ async def has_collection_permission(
             Collection.id == collection_id, Collection.tenant_id == context.tenant_id
         )) is not None
     permissions = {
-        "read": ["read", "write", "manage"],
-        "write": ["write", "manage"],
-        "manage": ["manage"],
+        "read": ["read", "write"],
+        "write": ["write"],
     }
     return await session.scalar(select(CollectionGrant.id).where(
         CollectionGrant.tenant_id == context.tenant_id,
