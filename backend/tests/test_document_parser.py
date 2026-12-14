@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from docx import Document
-import pytest
+
 
 from app.services.document_parser import extract_segments, extract_text
 
