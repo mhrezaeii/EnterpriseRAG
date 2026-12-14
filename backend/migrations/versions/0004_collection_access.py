@@ -1,4 +1,5 @@
 """Add collection-level membership grants."""
+
 from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
@@ -21,12 +22,16 @@ def upgrade() -> None:
         sa.UniqueConstraint("tenant_id", "collection_id", "user_id", name="uq_collection_grant_user"),
         sa.CheckConstraint("permission IN ('read', 'write')", name="ck_collection_grant_permission"),
         sa.ForeignKeyConstraint(
-            ["tenant_id", "collection_id"], ["collections.tenant_id", "collections.id"],
-            ondelete="CASCADE", name="fk_collection_grant_collection",
+            ["tenant_id", "collection_id"],
+            ["collections.tenant_id", "collections.id"],
+            ondelete="CASCADE",
+            name="fk_collection_grant_collection",
         ),
         sa.ForeignKeyConstraint(
-            ["tenant_id", "user_id"], ["memberships.tenant_id", "memberships.user_id"],
-            ondelete="CASCADE", name="fk_collection_grant_membership",
+            ["tenant_id", "user_id"],
+            ["memberships.tenant_id", "memberships.user_id"],
+            ondelete="CASCADE",
+            name="fk_collection_grant_membership",
         ),
     )
     op.create_index("ix_collection_grants_tenant_user", "collection_grants", ["tenant_id", "user_id"])

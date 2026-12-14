@@ -23,7 +23,9 @@ SessionDep = Annotated[AsyncSession, Depends(get_session)]
 TenantDep = Annotated[TenantContext, Depends(get_tenant_context)]
 
 
-async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_id: uuid.UUID, file_path: Path, extension: str) -> None:
+async def process_ingestion(
+    job_id: uuid.UUID, version_id: uuid.UUID, document_id: uuid.UUID, file_path: Path, extension: str
+) -> None:
     async with SessionFactory() as session:
         job = await session.get(IngestionJob, job_id)
         document = await session.get(Document, document_id)
@@ -47,24 +49,26 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
             if provider:
                 for embedding in embeddings:
                     validate_embedding(embedding, provider.dimensions)
-            session.add_all([
-                Chunk(
-                    tenant_id=document.tenant_id,
-                    collection_id=document.collection_id,
-                    document_id=document.id,
-                    version_id=version.id,
-                    chunk_index=chunk.chunk_index,
-                    content=chunk.text,
-                    page_start=chunk.page_start,
-                    page_end=chunk.page_end,
-                    section=chunk.section,
-                    start_char=chunk.start_char,
-                    end_char=chunk.end_char,
-                    embedding=embeddings[index].vector if provider else None,
-                    embedding_model=embeddings[index].model if provider else None,
-                )
-                for index, chunk in enumerate(chunks)
-            ])
+            session.add_all(
+                [
+                    Chunk(
+                        tenant_id=document.tenant_id,
+                        collection_id=document.collection_id,
+                        document_id=document.id,
+                        version_id=version.id,
+                        chunk_index=chunk.chunk_index,
+                        content=chunk.text,
+                        page_start=chunk.page_start,
+                        page_end=chunk.page_end,
+                        section=chunk.section,
+                        start_char=chunk.start_char,
+                        end_char=chunk.end_char,
+                        embedding=embeddings[index].vector if provider else None,
+                        embedding_model=embeddings[index].model if provider else None,
+                    )
+                    for index, chunk in enumerate(chunks)
+                ]
+            )
             document.status = "ready"
             job.status = "completed"
             job.finished_at = datetime.now(timezone.utc)
@@ -137,12 +141,19 @@ async def upload_document(
     file_path.write_bytes(content)
     try:
         document = Document(
-            id=document_id, tenant_id=context.tenant_id, collection_id=collection_id,
-            title=Path(filename).stem[:255], status="queued",
+            id=document_id,
+            tenant_id=context.tenant_id,
+            collection_id=collection_id,
+            title=Path(filename).stem[:255],
+            status="queued",
         )
         version = DocumentVersion(
-            id=version_id, tenant_id=context.tenant_id, document_id=document_id,
-            version_number=1, source_filename=filename[:255], content_sha256=digest,
+            id=version_id,
+            tenant_id=context.tenant_id,
+            document_id=document_id,
+            version_number=1,
+            source_filename=filename[:255],
+            content_sha256=digest,
             storage_key=str(file_path.relative_to(storage_root)),
         )
         job = IngestionJob(id=job_id, tenant_id=context.tenant_id, document_id=document_id, status="queued")
@@ -177,7 +188,9 @@ async def list_documents(session: SessionDep, context: TenantDep, collection_id:
 @router.get("/jobs/{job_id}", response_model=IngestionJobRead)
 async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: TenantDep):
     job = await session.scalar(
-        select(IngestionJob).join(Document, Document.id == IngestionJob.document_id).where(
+        select(IngestionJob)
+        .join(Document, Document.id == IngestionJob.document_id)
+        .where(
             IngestionJob.id == job_id,
             IngestionJob.tenant_id == context.tenant_id,
             Document.collection_id.in_(await accessible_collection_ids(session, context)),

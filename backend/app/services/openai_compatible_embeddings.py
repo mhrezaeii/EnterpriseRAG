@@ -8,7 +8,9 @@ from app.services.embeddings import EmbeddingProvider, EmbeddingResult, validate
 class OpenAICompatibleEmbeddingProvider(EmbeddingProvider):
     """Adapter for OpenAI-compatible /embeddings endpoints (local or hosted)."""
 
-    def __init__(self, *, base_url: str, model: str, dimensions: int, api_key: str | None = None, timeout: float = 30.0) -> None:
+    def __init__(
+        self, *, base_url: str, model: str, dimensions: int, api_key: str | None = None, timeout: float = 30.0
+    ) -> None:
         self._base_url = base_url.rstrip("/")
         self._model = model
         self._dimensions = dimensions
@@ -54,7 +56,7 @@ class OpenAICompatibleEmbeddingProvider(EmbeddingProvider):
         results: list[EmbeddingResult] = []
         batch_size = 64
         for offset in range(0, len(texts), batch_size):
-            results.extend(await self._embed(texts[offset:offset + batch_size]))
+            results.extend(await self._embed(texts[offset : offset + batch_size]))
         return results
 
     async def embed_query(self, text: str) -> EmbeddingResult:

@@ -52,6 +52,7 @@ def require_roles(*allowed_roles: str):
         if context.role not in allowed_roles:
             raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient organization role")
         return context
+
     return dependency
 
 
@@ -73,16 +74,24 @@ async def has_collection_permission(
     session: AsyncSession, context: TenantContext, collection_id: uuid.UUID, required: str = "read"
 ) -> bool:
     if context.role in {"owner", "admin"}:
-        return await session.scalar(select(Collection.id).where(
-            Collection.id == collection_id, Collection.tenant_id == context.tenant_id
-        )) is not None
+        return (
+            await session.scalar(
+                select(Collection.id).where(Collection.id == collection_id, Collection.tenant_id == context.tenant_id)
+            )
+            is not None
+        )
     permissions = {
         "read": ["read", "write"],
         "write": ["write"],
     }
-    return await session.scalar(select(CollectionGrant.id).where(
-        CollectionGrant.tenant_id == context.tenant_id,
-        CollectionGrant.collection_id == collection_id,
-        CollectionGrant.user_id == context.user_id,
-        CollectionGrant.permission.in_(permissions[required]),
-    )) is not None
+    return (
+        await session.scalar(
+            select(CollectionGrant.id).where(
+                CollectionGrant.tenant_id == context.tenant_id,
+                CollectionGrant.collection_id == collection_id,
+                CollectionGrant.user_id == context.user_id,
+                CollectionGrant.permission.in_(permissions[required]),
+            )
+        )
+        is not None
+    )

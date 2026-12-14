@@ -39,25 +39,31 @@ async def list_collections(session: SessionDep, context: TenantDep):
     if not ids:
         return []
     result = await session.scalars(
-        select(Collection).where(
+        select(Collection)
+        .where(
             Collection.tenant_id == context.tenant_id,
             Collection.id.in_(ids),
-        ).order_by(Collection.created_at.desc())
+        )
+        .order_by(Collection.created_at.desc())
     )
     return list(result.all())
 
 
 @router.get("/{collection_id}/access", response_model=list[CollectionGrantRead])
 async def list_collection_access(collection_id: uuid.UUID, session: SessionDep, context: AdminDep):
-    collection = await session.scalar(select(Collection.id).where(
-        Collection.id == collection_id, Collection.tenant_id == context.tenant_id
-    ))
+    collection = await session.scalar(
+        select(Collection.id).where(Collection.id == collection_id, Collection.tenant_id == context.tenant_id)
+    )
     if collection is None:
         raise HTTPException(status_code=404, detail="Collection not found")
-    grants = await session.scalars(select(CollectionGrant).where(
-        CollectionGrant.tenant_id == context.tenant_id,
-        CollectionGrant.collection_id == collection_id,
-    ).order_by(CollectionGrant.created_at))
+    grants = await session.scalars(
+        select(CollectionGrant)
+        .where(
+            CollectionGrant.tenant_id == context.tenant_id,
+            CollectionGrant.collection_id == collection_id,
+        )
+        .order_by(CollectionGrant.created_at)
+    )
     return list(grants.all())
 
 
@@ -68,22 +74,26 @@ async def grant_collection_access(
     session: SessionDep,
     context: AdminDep,
 ):
-    collection = await session.scalar(select(Collection.id).where(
-        Collection.id == collection_id, Collection.tenant_id == context.tenant_id
-    ))
+    collection = await session.scalar(
+        select(Collection.id).where(Collection.id == collection_id, Collection.tenant_id == context.tenant_id)
+    )
     if collection is None:
         raise HTTPException(status_code=404, detail="Collection not found")
-    membership = await session.scalar(select(Membership).where(
-        Membership.tenant_id == context.tenant_id,
-        Membership.user_id == payload.user_id,
-    ))
+    membership = await session.scalar(
+        select(Membership).where(
+            Membership.tenant_id == context.tenant_id,
+            Membership.user_id == payload.user_id,
+        )
+    )
     if membership is None:
         raise HTTPException(status_code=404, detail="Organization member not found")
-    grant = await session.scalar(select(CollectionGrant).where(
-        CollectionGrant.tenant_id == context.tenant_id,
-        CollectionGrant.collection_id == collection_id,
-        CollectionGrant.user_id == payload.user_id,
-    ))
+    grant = await session.scalar(
+        select(CollectionGrant).where(
+            CollectionGrant.tenant_id == context.tenant_id,
+            CollectionGrant.collection_id == collection_id,
+            CollectionGrant.user_id == payload.user_id,
+        )
+    )
     if grant is None:
         grant = CollectionGrant(
             tenant_id=context.tenant_id,
@@ -106,11 +116,13 @@ async def revoke_collection_access(
     session: SessionDep,
     context: AdminDep,
 ):
-    grant = await session.scalar(select(CollectionGrant).where(
-        CollectionGrant.tenant_id == context.tenant_id,
-        CollectionGrant.collection_id == collection_id,
-        CollectionGrant.user_id == user_id,
-    ))
+    grant = await session.scalar(
+        select(CollectionGrant).where(
+            CollectionGrant.tenant_id == context.tenant_id,
+            CollectionGrant.collection_id == collection_id,
+            CollectionGrant.user_id == user_id,
+        )
+    )
     if grant is None:
         raise HTTPException(status_code=404, detail="Collection grant not found")
     await session.delete(grant)

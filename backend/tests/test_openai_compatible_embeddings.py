@@ -8,18 +8,29 @@ async def test_embedding_provider_sorts_results_by_index(monkeypatch) -> None:
     provider = OpenAICompatibleEmbeddingProvider(base_url="http://localhost:9000/v1", model="test", dimensions=2)
 
     class Response:
-        def raise_for_status(self): return None
+        def raise_for_status(self):
+            return None
+
         def json(self):
-            return {"data": [
-                {"index": 1, "embedding": [0.0, 1.0]},
-                {"index": 0, "embedding": [1.0, 0.0]},
-            ]}
+            return {
+                "data": [
+                    {"index": 1, "embedding": [0.0, 1.0]},
+                    {"index": 0, "embedding": [1.0, 0.0]},
+                ]
+            }
 
     class Client:
-        def __init__(self, *args, **kwargs): pass
-        async def __aenter__(self): return self
-        async def __aexit__(self, *args): return None
-        async def post(self, *args, **kwargs): return Response()
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return Response()
 
     monkeypatch.setattr("app.services.openai_compatible_embeddings.httpx.AsyncClient", Client)
     result = await provider.embed_documents(["first", "second"])
@@ -32,14 +43,24 @@ async def test_embedding_provider_rejects_wrong_dimensions(monkeypatch) -> None:
     provider = OpenAICompatibleEmbeddingProvider(base_url="http://localhost:9000/v1", model="test", dimensions=2)
 
     class Response:
-        def raise_for_status(self): return None
-        def json(self): return {"data": [{"index": 0, "embedding": [0.1]}]}
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"data": [{"index": 0, "embedding": [0.1]}]}
 
     class Client:
-        def __init__(self, *args, **kwargs): pass
-        async def __aenter__(self): return self
-        async def __aexit__(self, *args): return None
-        async def post(self, *args, **kwargs): return Response()
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return Response()
 
     monkeypatch.setattr("app.services.openai_compatible_embeddings.httpx.AsyncClient", Client)
     with pytest.raises(ValueError, match="dimensions"):
@@ -54,14 +75,23 @@ async def test_embedding_provider_batches_large_document_sets(monkeypatch) -> No
     class Response:
         def __init__(self, count):
             self.count = count
-        def raise_for_status(self): return None
+
+        def raise_for_status(self):
+            return None
+
         def json(self):
             return {"data": [{"index": i, "embedding": [1.0, 0.0]} for i in range(self.count)]}
 
     class Client:
-        def __init__(self, *args, **kwargs): pass
-        async def __aenter__(self): return self
-        async def __aexit__(self, *args): return None
+        def __init__(self, *args, **kwargs):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
         async def post(self, url, json, headers):
             batch_sizes.append(len(json["input"]))
             return Response(len(json["input"]))

@@ -36,22 +36,29 @@ def chunk_segments(segments: list[TextSegment], *, chunk_size: int = 1000, overl
         while start < len(text):
             end = min(start + chunk_size, len(text))
             if end < len(text):
-                boundary = max(text.rfind(". ", start, end), text.rfind("! ", start, end), text.rfind("? ", start, end), text.rfind(" ", start, end))
+                boundary = max(
+                    text.rfind(". ", start, end),
+                    text.rfind("! ", start, end),
+                    text.rfind("? ", start, end),
+                    text.rfind(" ", start, end),
+                )
                 if boundary > start + chunk_size // 2:
                     end = boundary + (1 if text[boundary] == " " else 0)
             piece = text[start:end].strip()
             if piece:
                 left_trim = len(text[start:end]) - len(text[start:end].lstrip())
                 right_trim = len(text[start:end].rstrip())
-                chunks.append(TextChunk(
-                    text=piece,
-                    chunk_index=len(chunks),
-                    page_start=segment.page_number,
-                    page_end=segment.page_number,
-                    section=segment.section,
-                    start_char=segment.source_start + start + left_trim,
-                    end_char=segment.source_start + start + right_trim,
-                ))
+                chunks.append(
+                    TextChunk(
+                        text=piece,
+                        chunk_index=len(chunks),
+                        page_start=segment.page_number,
+                        page_end=segment.page_number,
+                        section=segment.section,
+                        start_char=segment.source_start + start + left_trim,
+                        end_char=segment.source_start + start + right_trim,
+                    )
+                )
             if end >= len(text):
                 break
             start = max(start + 1, end - overlap)

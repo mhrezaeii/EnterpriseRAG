@@ -42,8 +42,12 @@ def create_app() -> FastAPI:
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
             request_logger.info(
                 "request_completed",
-                extra={"method": request.method, "path": request.url.path,
-                       "status_code": status_code, "duration_ms": elapsed_ms},
+                extra={
+                    "method": request.method,
+                    "path": request.url.path,
+                    "status_code": status_code,
+                    "duration_ms": elapsed_ms,
+                },
             )
             request_id_var.reset(token)
 
