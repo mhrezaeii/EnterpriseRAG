@@ -79,10 +79,11 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Answer API and conversation persistence.
 
 ## Phase 06 — Enterprise security and governance
-**Status: Not started**
+**Status: In progress — tenant isolation and collection grants implemented; membership lifecycle and audit controls pending**
 
 - [x] Initial email/password authentication and JWT access tokens.\n- [ ] Password reset, refresh/revocation, and account lifecycle.
-- [ ] Tenant and collection authorization.
+- [x] Tenant isolation and collection-level read/write grants.
+- [ ] Tenant role and membership administration.
 - [ ] Role and membership management.
 - [ ] Cross-tenant isolation tests.
 - [ ] Audit events.
