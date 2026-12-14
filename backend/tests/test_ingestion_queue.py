@@ -1,9 +1,16 @@
 from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import AsyncMock
+import uuid
 
 import pytest
-from sqlalchemy import text
 
-from app.services.ingestion_queue import retry_delay_seconds, resolve_storage_path
+from app.services.ingestion_queue import (
+    claim_next_job,
+    release_job_after_failure,
+    retry_delay_seconds,
+    resolve_storage_path,
+)
 
 
 @pytest.mark.parametrize(
@@ -35,9 +42,94 @@ def test_storage_key_cannot_escape_storage_root(tmp_path: Path, storage_key: str
         resolve_storage_path(tmp_path / "documents", storage_key)
 
 
-def test_queue_claim_uses_postgres_skip_locked() -> None:
-    from app.services.ingestion_queue import claim_next_job
+@pytest.mark.asyncio
+async def test_claim_next_job_leases_one_job_with_skip_locked() -> None:
+    job_id = uuid.uuid4()
 
-    assert callable(claim_next_job)
-    statement = text("FOR UPDATE SKIP LOCKED")
-    assert "FOR UPDATE SKIP LOCKED" in str(statement)
+    class Result:
+        def scalar_one_or_none(self):
+            return job_id
+
+    class Session:
+        def __init__(self):
+            self.statements = []
+            self.committed = False
+
+        async def execute(self, statement, params=None):
+            self.statements.append(str(statement))
+            return Result()
+
+        async def commit(self):
+            self.committed = True
+
+    session = Session()
+    claimed = await claim_next_job(session, "worker-1", 900)
+
+    assert claimed == str(job_id)
+    assert session.committed is True
+    assert "FOR UPDATE SKIP LOCKED" in session.statements[1]
+    assert "locked_until" in session.statements[1]
+
+
+@pytest.mark.asyncio
+async def test_release_job_schedules_retry_and_requeues_document() -> None:
+    job = SimpleNamespace(
+        id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        attempts=2,
+        max_attempts=5,
+        error_message=None,
+        locked_by="worker-1",
+        locked_until=None,
+        status="processing",
+        available_at=None,
+        finished_at=None,
+    )
+    document = SimpleNamespace(status="processing")
+
+    class Session:
+        async def get(self, model, item_id):
+            return job if model.__name__ == "IngestionJob" else document
+
+        commit = AsyncMock()
+
+    session = Session()
+    await release_job_after_failure(session, job.id, "temporary failure")
+
+    assert job.status == "queued"
+    assert job.error_message == "temporary failure"
+    assert job.locked_by is None
+    assert job.available_at is not None
+    assert document.status == "queued"
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_release_job_marks_final_attempt_failed() -> None:
+    job = SimpleNamespace(
+        id=uuid.uuid4(),
+        document_id=uuid.uuid4(),
+        attempts=5,
+        max_attempts=5,
+        error_message=None,
+        locked_by="worker-1",
+        locked_until=None,
+        status="processing",
+        available_at=None,
+        finished_at=None,
+    )
+    document = SimpleNamespace(status="processing")
+
+    class Session:
+        async def get(self, model, item_id):
+            return job if model.__name__ == "IngestionJob" else document
+
+        commit = AsyncMock()
+
+    session = Session()
+    await release_job_after_failure(session, job.id, "permanent failure")
+
+    assert job.status == "failed"
+    assert job.finished_at is not None
+    assert document.status == "failed"
+    session.commit.assert_awaited_once()
