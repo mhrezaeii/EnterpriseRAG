@@ -135,7 +135,6 @@ async def test_release_job_marks_final_attempt_failed() -> None:
     session.commit.assert_awaited_once()
 
 
-
 @pytest.mark.asyncio
 async def test_renew_job_lease_updates_only_owned_live_lease() -> None:
     from app.services.ingestion_queue import renew_job_lease
