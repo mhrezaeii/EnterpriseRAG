@@ -52,6 +52,7 @@ async def cleanup_tenant(tenant_id: uuid.UUID) -> None:
 async def test_postgres_workers_claim_distinct_jobs_concurrently() -> None:
     tenant_id, job_ids = await seed_jobs(2)
     try:
+
         async def claim(worker_id: str) -> str | None:
             async with SessionFactory() as session:
                 return await claim_next_job(session, worker_id, 60)
