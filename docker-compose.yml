@@ -24,6 +24,7 @@ services:
       LOG_LEVEL: INFO
       SECRET_KEY: change-this-development-secret-before-deploy-please-32chars
       STORAGE_PATH: /data/documents
+      INGESTION_MAX_ATTEMPTS: 5
     volumes:
       - document_data:/data
     command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
@@ -37,6 +38,27 @@ services:
       start_period: 20s
     depends_on:
       db:
+        condition: service_healthy
+
+  ingestion-worker:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: postgresql+asyncpg://enterprise_rag:enterprise_rag@db:5432/enterprise_rag
+      LOG_LEVEL: INFO
+      STORAGE_PATH: /data/documents
+      INGESTION_POLL_INTERVAL_SECONDS: 2
+      INGESTION_LEASE_SECONDS: 900
+      INGESTION_RETRY_BASE_SECONDS: 5
+      INGESTION_MAX_ATTEMPTS: 5
+    volumes:
+      - document_data:/data
+    command: python -m app.services.ingestion_worker
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+      api:
         condition: service_healthy
 
   web:

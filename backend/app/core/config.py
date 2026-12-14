@@ -21,6 +21,10 @@ class Settings(BaseSettings):
     embedding_api_key: str | None = None
     embedding_dimensions: Literal[384] = 384
     embedding_timeout_seconds: float = 30.0
+    ingestion_poll_interval_seconds: float = 2.0
+    ingestion_lease_seconds: int = 900
+    ingestion_retry_base_seconds: int = 5
+    ingestion_max_attempts: int = 5
 
 
 @lru_cache

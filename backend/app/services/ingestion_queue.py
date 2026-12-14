@@ -1,0 +1,104 @@
+from datetime import timedelta
+from pathlib import Path
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+
+def retry_delay_seconds(attempt: int, *, base_seconds: int = 5, max_seconds: int = 300) -> int:
+    if attempt < 1:
+        raise ValueError("attempt must be at least 1")
+    if base_seconds < 1 or max_seconds < base_seconds:
+        raise ValueError("retry delay bounds are invalid")
+    return min(base_seconds * (2 ** (attempt - 1)), max_seconds)
+
+
+def resolve_storage_path(storage_root: Path, storage_key: str) -> Path:
+    root = storage_root.resolve()
+    candidate = (root / storage_key).resolve()
+    if candidate == root or root not in candidate.parents:
+        raise ValueError("Storage key resolves outside the configured storage directory")
+    return candidate
+
+
+async def claim_next_job(session: AsyncSession, worker_id: str, lease_seconds: int) -> str | None:
+    """Atomically lease one available job; SKIP LOCKED allows multiple worker processes."""
+    await session.execute(
+        text(
+            """
+            UPDATE ingestion_jobs
+            SET status = 'failed',
+                error_message = COALESCE(error_message, 'Worker lease expired after final attempt'),
+                finished_at = now(),
+                locked_until = NULL,
+                locked_by = NULL
+            WHERE status = 'processing'
+              AND locked_until <= now()
+              AND attempts >= max_attempts
+            """
+        )
+    )
+    result = await session.execute(
+        text(
+            """
+            WITH candidate AS (
+                SELECT id
+                FROM ingestion_jobs
+                WHERE attempts < max_attempts
+                  AND (
+                    (status = 'queued' AND available_at <= now())
+                    OR (status = 'processing' AND locked_until <= now())
+                  )
+                ORDER BY available_at ASC, created_at ASC
+                FOR UPDATE SKIP LOCKED
+                LIMIT 1
+            )
+            UPDATE ingestion_jobs AS job
+            SET status = 'processing',
+                attempts = job.attempts + 1,
+                locked_until = now() + (:lease_seconds * interval '1 second'),
+                locked_by = :worker_id,
+                error_message = NULL
+            FROM candidate
+            WHERE job.id = candidate.id
+            RETURNING job.id
+            """
+        ),
+        {"worker_id": worker_id, "lease_seconds": lease_seconds},
+    )
+    job_id = result.scalar_one_or_none()
+    await session.commit()
+    return str(job_id) if job_id is not None else None
+
+
+async def release_job_after_failure(
+    session: AsyncSession,
+    job_id,
+    error: str,
+    *,
+    base_seconds: int = 5,
+    max_seconds: int = 300,
+) -> None:
+    from app.models.knowledge import Document, IngestionJob
+
+    job = await session.get(IngestionJob, job_id)
+    if job is None:
+        return
+    job.error_message = error[:2000]
+    job.locked_by = None
+    job.locked_until = None
+    if job.attempts >= job.max_attempts:
+        job.status = "failed"
+        job.finished_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
+        document = await session.get(Document, job.document_id)
+        if document is not None:
+            document.status = "failed"
+    else:
+        job.status = "queued"
+        job.available_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc) + timedelta(
+            seconds=retry_delay_seconds(job.attempts, base_seconds=base_seconds, max_seconds=max_seconds)
+        )
+        document = await session.get(Document, job.document_id)
+        if document is not None:
+            document.status = "queued"
+    await session.commit()
