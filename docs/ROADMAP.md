@@ -3,7 +3,7 @@
 Status is updated only when the phase exit criteria are met.
 
 ## Phase 00 — Product discovery and requirements
-**Status: In progress**
+**Status: In progress — review and freeze pending**
 
 - [x] Define product problem and intended users.
 - [x] Define core user journeys.
@@ -23,9 +23,9 @@ Status is updated only when the phase exit criteria are met.
 - [x] Define initial domain entities.
 - [x] Define tenancy and authorization principles.
 - [x] Record provisional technology decisions in ADR-0001.
-- [ ] Define detailed domain model and database constraints.
-- [ ] Define API request/response schemas and error contract.
-- [ ] Define threat model and trust boundaries.
+- [x] Define detailed domain model and database constraints.
+- [x] Define API request/response schemas and error contract.
+- [x] Define threat model and trust boundaries.
 - [ ] Review and approve architecture baseline.
 
 **Exit criteria:** architecture diagrams, domain model, API contracts, security model, and accepted ADRs.
