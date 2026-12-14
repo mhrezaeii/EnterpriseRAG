@@ -40,7 +40,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] CI workflow with backend lint, migration-chain validation, tests, and Compose configuration validation.
 - [x] Backend Ruff lint gate and frontend lint/typecheck/build workflow.
 - [ ] Repository-wide formatting gate (existing files require normalization).
-- [x] Backend coverage gate (70% minimum; latest successful run: 71.10%).
+- [x] Backend coverage gate (70% minimum; latest successful run: 72.05% (74 tests; PostgreSQL-backed queue integration enabled)).
 - [x] Structured JSON request logs and validated request correlation IDs (`X-Request-ID`).
 - [x] Full clean-checkout Docker Compose startup verified in Backend CI run #129 (API liveness/readiness and frontend HTTP checks passed).
 
