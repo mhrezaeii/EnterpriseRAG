@@ -125,7 +125,8 @@ async def upload_document(
 
     background_tasks.add_task(process_ingestion, job_id, version_id, document_id, file_path, extension)
     await session.refresh(document)
-    return document
+    await session.refresh(job)
+    return DocumentUploadResponse(document=document, job=job)
 
 
 @router.get("", response_model=list[DocumentRead])
