@@ -11,7 +11,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - SQLAlchemy 2 async persistence layer.
 - Initial PostgreSQL schema for tenants, users, memberships, collections, documents, and document versions.
 - Alembic migration `0001_initial`.
-- Email/password registration and login with Argon2 password hashing and signed JWT access tokens.\n- Tenant membership is revalidated on authenticated requests.\n- Tenant-scoped collection create/list endpoints.
+- Email/password registration and login with Argon2 password hashing and signed JWT access tokens.\n- Tenant membership is revalidated on authenticated requests.\n- Tenant-scoped collection create/list endpoints.\n- Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type checks and SHA-256 duplicate detection.\n- Local persistent file storage, document versions, and ingestion job status.\n- Background text extraction for PDF, DOCX, TXT, and Markdown.
 - Docker Compose development environment.
 - Pytest checks for health, request validation, and identity-context validation.
 - GitHub Actions backend test workflow.
