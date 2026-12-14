@@ -45,7 +45,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Full clean-checkout Docker Compose startup verified in Backend CI run #129 (API liveness/readiness and frontend HTTP checks passed).
 
 ## Phase 03 — Document intelligence
-**Status: In progress — canonical normalized representation and initial ingestion path implemented**
+**Status: In progress — canonical document pipeline and durable PostgreSQL-backed worker queue implemented; end-to-end queue acceptance tests and storage lifecycle remain**
 
 - [x] Upload and file validation (PDF, DOCX, XLSX, TXT, Markdown; 10 MiB limit).
 - [ ] Object storage adapter (current storage is a local persistent volume).
