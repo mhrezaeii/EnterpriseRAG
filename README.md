@@ -37,7 +37,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Search returns retrieved chunks only. Reranking, grounded answer generation, citations, and abstention are not implemented.
 
 ## Run locally
-Requirements: Docker Compose and Python 3.11+ for local test execution.
+Requirements: Docker Compose v2 and Python 3.11+ for local test execution. The API exposes `/health/live` for process liveness and `/health/ready` for database-backed readiness. Every API response includes an `X-Request-ID`; a safe caller-provided value is preserved, otherwise a UUID is generated. Backend request logs are emitted as structured JSON.
 
 ```bash
 docker compose up --build
