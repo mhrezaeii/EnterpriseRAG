@@ -38,7 +38,9 @@ Status is updated only when the phase exit criteria are met.
 - [x] Database migrations (initial schema and ingestion jobs).
 - [x] Docker Compose services, database health check, and API database-readiness health check.
 - [x] CI workflow with backend lint, migration-chain validation, tests, and Compose configuration validation.
-- [x] Backend Ruff lint gate and frontend lint/typecheck/build workflow.\n- [ ] Formatting and coverage-threshold gates.
+- [x] Backend Ruff lint gate and frontend lint/typecheck/build workflow.
+- [ ] Repository-wide formatting gate (existing files require normalization).
+- [x] Backend coverage gate (70% minimum; latest successful run: 71.10%).
 - [x] Structured JSON request logs and validated request correlation IDs (`X-Request-ID`).
 - [ ] Full clean-checkout Docker Compose startup and local setup verification (CI validates configuration, not service startup).
 
@@ -81,7 +83,8 @@ Status is updated only when the phase exit criteria are met.
 ## Phase 06 — Enterprise security and governance
 **Status: In progress — tenant isolation and collection grants implemented; membership lifecycle and audit controls pending**
 
-- [x] Initial email/password authentication and JWT access tokens.\n- [ ] Password reset, refresh/revocation, and account lifecycle.
+- [x] Initial email/password authentication and JWT access tokens.
+- [ ] Password reset, refresh/revocation, and account lifecycle.
 - [x] Tenant isolation and collection-level read/write grants.
 - [ ] Tenant role and membership administration.
 - [ ] Role and membership management.
