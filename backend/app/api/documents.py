@@ -103,7 +103,7 @@ async def upload_document(
     filename = Path(file.filename or "upload").name
     extension = Path(filename).suffix.lower()
     if extension not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, TXT, Markdown")
+        raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown")
     content_type = (file.content_type or "").lower()
     if content_type not in CONTENT_TYPES[extension]:
         raise HTTPException(status_code=415, detail="File extension and content type do not match")
@@ -116,7 +116,7 @@ async def upload_document(
         raise HTTPException(status_code=413, detail="File exceeds the 10 MiB upload limit")
     if extension == ".pdf" and not content.startswith(b"%PDF-"):
         raise HTTPException(status_code=415, detail="Invalid PDF signature")
-    if extension == ".docx" and not content.startswith(b"PK"):
+    if extension in {".docx", ".xlsx"} and not content.startswith(b"PK"):
         raise HTTPException(status_code=415, detail="Invalid DOCX container")
 
     digest = hashlib.sha256(content).hexdigest()

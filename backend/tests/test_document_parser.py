@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from docx import Document
+from openpyxl import Workbook
 
 
 from app.services.document_parser import extract_segments, extract_text
@@ -98,3 +99,53 @@ def test_extract_text_joins_pdf_pages_with_newlines(tmp_path: Path, monkeypatch)
 
     monkeypatch.setattr("app.services.document_parser.PdfReader", Reader)
     assert extract_text(source, ".pdf") == "First\nSecond"
+
+
+def test_xlsx_parser_preserves_sheet_headers_rows_and_offsets(tmp_path: Path) -> None:
+    source = tmp_path / "employees.xlsx"
+    workbook = Workbook()
+    employees = workbook.active
+    employees.title = "Employees"
+    employees.append(["Employee ID", "Name", "Department"])
+    employees.append([1001, "Ada", "Research"])
+    employees.append([1002, "Lin", "Engineering"])
+    policies = workbook.create_sheet("Policies")
+    policies.append(["Policy", "Retention"])
+    policies.append(["Records", "7 years"])
+    workbook.save(source)
+    workbook.close()
+
+    segments = extract_segments(source, ".xlsx")
+
+    assert [segment.section for segment in segments] == ["Sheet: Employees", "Sheet: Policies"]
+    assert "Headers: Employee ID | Name | Department" in segments[0].text
+    assert "Row 2: Employee ID: 1001 | Name: Ada | Department: Research" in segments[0].text
+    assert "Row 3: Employee ID: 1002 | Name: Lin | Department: Engineering" in segments[0].text
+    assert segments[1].source_start == len(segments[0].text) + 1
+    assert "Row 2: Policy: Records | Retention: 7 years" in segments[1].text
+
+
+def test_xlsx_parser_preserves_duplicate_and_blank_headers(tmp_path: Path) -> None:
+    source = tmp_path / "headers.xlsx"
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.append(["Name", "Name", None])
+    worksheet.append(["Ada", "Lovelace", "Analytical Engine"])
+    workbook.save(source)
+    workbook.close()
+
+    text = extract_text(source, ".xlsx")
+
+    assert "Headers: Name | Name (2) | Column C" in text
+    assert "Name (2): Lovelace" in text
+    assert "Column C: Analytical Engine" in text
+
+
+def test_empty_xlsx_workbook_returns_no_segments(tmp_path: Path) -> None:
+    source = tmp_path / "empty.xlsx"
+    workbook = Workbook()
+    workbook.active.title = "Empty"
+    workbook.save(source)
+    workbook.close()
+
+    assert extract_segments(source, ".xlsx") == []
