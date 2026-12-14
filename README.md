@@ -4,25 +4,26 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Early implementation. The backend includes tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval primitives, an optional OpenAI-compatible embedding adapter, and an authenticated lexical/hybrid search endpoint. Durable queues, OCR, reranking, grounded answer generation, frontend, and production security hardening remain outstanding.
+> **Project status:** Early implementation. The backend includes tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval, configurable embeddings, lexical/hybrid search, organization role gates, and collection-level read/write grants. Durable queues, OCR, reranking, grounded answer generation, frontend, membership lifecycle, audit controls, and production security hardening remain outstanding.
 
 ## Current implementation
 - FastAPI application and versioned API router.
 - SQLAlchemy 2 async persistence layer.
 - Initial PostgreSQL schema for tenants, users, memberships, collections, documents, document versions, and ingestion jobs.
-- Alembic migrations for identity, ingestion jobs, and pgvector-backed chunks.
+- Alembic migrations for identity, ingestion jobs, pgvector-backed chunks, and collection grants.
 - Email/password registration and login with Argon2 password hashing and signed JWT access tokens.
 - Tenant membership is revalidated on authenticated requests.
-- Tenant-scoped collection create/list endpoints.
+- Tenant-scoped collection APIs with owner/admin creation and collection-level member grants.
+- Collection read/write authorization applied to document upload, document listing, ingestion-job visibility, and search.
 - Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type checks and SHA-256 duplicate detection.
 - Local persistent file storage, document versions, and ingestion job status.
 - Background text extraction for PDF, DOCX, TXT, and Markdown, preserving page/section provenance.
 - Configurable chunking and optional embedding generation during ingestion.
 - pgvector cosine search, PostgreSQL full-text search, and Reciprocal Rank Fusion.
-- Authenticated `POST /api/v1/search` with tenant-scoped collection validation.
+- Authenticated `POST /api/v1/search` with tenant and collection permission enforcement.
 - OpenAI-compatible embedding adapter usable with local or hosted inference endpoints.
 - Docker Compose development environment.
-- Pytest checks for health, request validation, and identity-context validation.
+- Pytest checks for health, request validation, identity context, embedding batches, retrieval fusion, and organization role gates.
 - GitHub Actions backend test workflow.
 
 ### Ingestion and retrieval limitations
