@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import TenantContext, get_tenant_context
+from app.api.dependencies import TenantContext, accessible_collection_ids, get_tenant_context
 from app.db.session import get_session
 from app.models.knowledge import Collection
 from app.schemas.search import SearchHit, SearchRequest, SearchResponse
@@ -19,10 +19,12 @@ TenantDep = Annotated[TenantContext, Depends(get_tenant_context)]
 
 @router.post("", response_model=SearchResponse)
 async def search(payload: SearchRequest, session: SessionDep, context: TenantDep) -> SearchResponse:
+    allowed_ids = await accessible_collection_ids(session, context)
     collections = list((await session.scalars(
         select(Collection.id).where(
             Collection.tenant_id == context.tenant_id,
             Collection.id.in_(payload.collection_ids),
+            Collection.id.in_(allowed_ids),
         )
     )).all())
     if len(collections) != len(set(payload.collection_ids)):
