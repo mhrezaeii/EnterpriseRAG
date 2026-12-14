@@ -13,7 +13,7 @@ from app.core.config import get_settings
 from app.db.session import SessionFactory, get_session
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
-from app.services.chunking import TextSegment, chunk_segments
+from app.services.chunking import chunk_segments
 from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_segments
 
 router = APIRouter(prefix="/documents", tags=["documents"])
