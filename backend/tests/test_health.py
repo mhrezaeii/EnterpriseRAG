@@ -1,9 +1,51 @@
-from fastapi.testclient import TestClient
+import pytest\nfrom fastapi.testclient import TestClient
 
 import app.main as main_module
 from app.main import app
 
 client = TestClient(app)
+
+@pytest.mark.asyncio
+async def test_database_readiness_executes_probe(monkeypatch) -> None:
+    from app.core import health
+
+    class Connection:
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def execute(self, statement):
+            assert str(statement) == "SELECT 1"
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+    monkeypatch.setattr(health, "engine", Engine())
+    assert await health.database_is_ready() is True
+
+
+@pytest.mark.asyncio
+async def test_database_readiness_returns_false_on_sqlalchemy_error(monkeypatch) -> None:
+    from sqlalchemy.exc import OperationalError
+
+    from app.core import health
+
+    class Connection:
+        async def __aenter__(self):
+            raise OperationalError("SELECT 1", {}, Exception("database unavailable"))
+
+        async def __aexit__(self, *args):
+            return None
+
+    class Engine:
+        def connect(self):
+            return Connection()
+
+    monkeypatch.setattr(health, "engine", Engine())
+    assert await health.database_is_ready() is False
 
 
 def test_liveness_returns_alive() -> None:
