@@ -27,3 +27,9 @@ class UserRead(BaseModel):
     id: uuid.UUID
     email: str
     display_name: str
+
+
+class RegisterResponse(BaseModel):
+    user: UserRead
+    tenant_id: uuid.UUID
+    tenant_slug: str
