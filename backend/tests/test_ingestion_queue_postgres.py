@@ -1,0 +1,113 @@
+import asyncio
+import uuid
+
+import pytest
+from sqlalchemy import select, text
+
+from app.db.session import SessionFactory
+from app.models.identity import Tenant
+from app.models.knowledge import Collection, Document, IngestionJob
+from app.services.ingestion_queue import claim_next_job, release_job_after_failure, renew_job_lease
+
+
+async def seed_jobs(count: int) -> tuple[uuid.UUID, list[uuid.UUID]]:
+    tenant_id = uuid.uuid4()
+    job_ids = []
+    async with SessionFactory() as session:
+        tenant = Tenant(id=tenant_id, name="Queue integration", slug=f"queue-{uuid.uuid4().hex}")
+        session.add(tenant)
+        await session.flush()
+        collection = Collection(tenant_id=tenant_id, name="Queue tests", slug="queue-tests")
+        session.add(collection)
+        await session.flush()
+        for index in range(count):
+            document = Document(
+                tenant_id=tenant_id,
+                collection_id=collection.id,
+                title=f"Queue document {index}",
+                status="queued",
+            )
+            session.add(document)
+            await session.flush()
+            job = IngestionJob(
+                tenant_id=tenant_id,
+                document_id=document.id,
+                status="queued",
+                max_attempts=3,
+            )
+            session.add(job)
+            await session.flush()
+            job_ids.append(job.id)
+        await session.commit()
+    return tenant_id, job_ids
+
+
+async def cleanup_tenant(tenant_id: uuid.UUID) -> None:
+    async with SessionFactory() as session:
+        await session.execute(text("DELETE FROM tenants WHERE id = :tenant_id"), {"tenant_id": tenant_id})
+        await session.commit()
+
+
+@pytest.mark.asyncio
+async def test_postgres_workers_claim_distinct_jobs_concurrently() -> None:
+    tenant_id, job_ids = await seed_jobs(2)
+    try:
+        async def claim(worker_id: str) -> str | None:
+            async with SessionFactory() as session:
+                return await claim_next_job(session, worker_id, 60)
+
+        claimed = await asyncio.gather(claim("integration-worker-a"), claim("integration-worker-b"))
+        assert all(claimed)
+        assert len(set(claimed)) == 2
+        assert set(claimed).issubset({str(job_id) for job_id in job_ids})
+    finally:
+        await cleanup_tenant(tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_postgres_expired_lease_is_reclaimed_by_another_worker() -> None:
+    tenant_id, job_ids = await seed_jobs(1)
+    try:
+        async with SessionFactory() as session:
+            first_claim = await claim_next_job(session, "worker-before-crash", 60)
+            assert first_claim == str(job_ids[0])
+            await session.execute(
+                text("UPDATE ingestion_jobs SET locked_until = now() - interval '1 second' WHERE id = :job_id"),
+                {"job_id": job_ids[0]},
+            )
+            await session.commit()
+        async with SessionFactory() as session:
+            recovered = await claim_next_job(session, "worker-after-crash", 60)
+            job = await session.get(IngestionJob, job_ids[0])
+            assert recovered == str(job_ids[0])
+            assert job is not None
+            assert job.attempts == 2
+            assert job.locked_by == "worker-after-crash"
+    finally:
+        await cleanup_tenant(tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_postgres_lease_renewal_and_retry_persist() -> None:
+    tenant_id, job_ids = await seed_jobs(1)
+    try:
+        async with SessionFactory() as session:
+            claimed = await claim_next_job(session, "retry-worker", 60)
+            assert claimed == str(job_ids[0])
+            renewed = await renew_job_lease(session, job_ids[0], "retry-worker", 120)
+            assert renewed is True
+            await release_job_after_failure(
+                session,
+                job_ids[0],
+                "temporary integration failure",
+                base_seconds=30,
+                worker_id="retry-worker",
+            )
+            job = await session.get(IngestionJob, job_ids[0])
+            document = await session.scalar(select(Document).where(Document.id == job.document_id))
+            assert job.status == "queued"
+            assert job.error_message == "temporary integration failure"
+            assert job.available_at is not None
+            assert document is not None and document.status == "queued"
+    finally:
+        await cleanup_tenant(tenant_id)
