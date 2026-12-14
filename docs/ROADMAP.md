@@ -42,7 +42,7 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Repository-wide formatting gate (existing files require normalization).
 - [x] Backend coverage gate (70% minimum; latest successful run: 71.10%).
 - [x] Structured JSON request logs and validated request correlation IDs (`X-Request-ID`).
-- [ ] Full clean-checkout Docker Compose startup and local setup verification (CI validates configuration, not service startup).
+- [x] Full clean-checkout Docker Compose startup verified in Backend CI run #129 (API liveness/readiness and frontend HTTP checks passed).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — initial ingestion path implemented**
