@@ -47,9 +47,10 @@ Status is updated only when the phase exit criteria are met.
 ## Phase 03 — Document intelligence
 **Status: In progress — initial ingestion path implemented**
 
-- [x] Upload and file validation (PDF, DOCX, TXT, Markdown; 10 MiB limit).
+- [x] Upload and file validation (PDF, DOCX, XLSX, TXT, Markdown; 10 MiB limit).
 - [ ] Object storage adapter (current storage is a local persistent volume).
-- [x] Initial parser implementation for PDF, DOCX, TXT, and Markdown.
+- [x] Initial parser implementation for PDF, DOCX, XLSX, TXT, and Markdown.
+- [x] Table-aware XLSX extraction with worksheet, header, and row provenance.
 - [ ] Normalized document representation.
 - [x] Chunking with source offsets, PDF page numbers, and DOCX heading context.
 - [x] Ingestion job status tracking (FastAPI background tasks; not yet durable across process restarts).
