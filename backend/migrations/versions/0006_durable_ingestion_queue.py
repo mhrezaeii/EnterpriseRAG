@@ -24,12 +24,8 @@ def upgrade() -> None:
     )
     op.add_column("ingestion_jobs", sa.Column("locked_until", sa.DateTime(timezone=True), nullable=True))
     op.add_column("ingestion_jobs", sa.Column("locked_by", sa.String(length=128), nullable=True))
-    op.execute(
-        "UPDATE ingestion_jobs SET status = 'queued' WHERE status = 'processing'"
-    )
-    op.execute(
-        "UPDATE documents SET status = 'queued' WHERE status = 'processing'"
-    )
+    op.execute("UPDATE ingestion_jobs SET status = 'queued' WHERE status = 'processing'")
+    op.execute("UPDATE documents SET status = 'queued' WHERE status = 'processing'")
     op.create_check_constraint(
         "ck_ingestion_job_status",
         "ingestion_jobs",
