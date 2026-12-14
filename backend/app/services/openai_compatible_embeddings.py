@@ -51,7 +51,11 @@ class OpenAICompatibleEmbeddingProvider(EmbeddingProvider):
         return [result for _, result in ordered]
 
     async def embed_documents(self, texts: list[str]) -> list[EmbeddingResult]:
-        return await self._embed(texts)
+        results: list[EmbeddingResult] = []
+        batch_size = 64
+        for offset in range(0, len(texts), batch_size):
+            results.extend(await self._embed(texts[offset:offset + batch_size]))
+        return results
 
     async def embed_query(self, text: str) -> EmbeddingResult:
         return (await self._embed([text]))[0]
