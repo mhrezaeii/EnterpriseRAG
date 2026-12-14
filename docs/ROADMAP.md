@@ -31,7 +31,7 @@ Status is updated only when the phase exit criteria are met.
 **Exit criteria:** architecture diagrams, domain model, API contracts, security model, and accepted ADRs.
 
 ## Phase 02 — Repository foundation
-**Status: In progress**
+**Status: Complete — formatting, coverage, CI checks, and clean-checkout full-stack startup verified**
 
 - [x] Backend package and configuration.
 - [x] Frontend application foundation (Next.js App Router shell; live API integration pending).
