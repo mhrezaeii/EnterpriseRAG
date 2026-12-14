@@ -1,0 +1,126 @@
+# EnterpriseRAG — Implementation Roadmap
+
+Status is updated only when the phase exit criteria are met.
+
+## Phase 00 — Product discovery and requirements
+**Status: In progress**
+
+- [x] Define product problem and intended users.
+- [x] Define core user journeys.
+- [x] Define initial functional requirements and priorities.
+- [x] Define non-functional requirements.
+- [x] Define initial demo scenario.
+- [ ] Review requirements against implementation constraints.
+- [ ] Freeze v0.1 product scope.
+
+**Exit criteria:** approved product scope, explicit non-goals, and testable acceptance gates.
+
+## Phase 01 — Architecture and technical decisions
+**Status: In progress**
+
+- [x] Define logical component boundaries.
+- [x] Define document lifecycle and retrieval flow.
+- [x] Define initial domain entities.
+- [x] Define tenancy and authorization principles.
+- [x] Record provisional technology decisions in ADR-0001.
+- [ ] Define detailed domain model and database constraints.
+- [ ] Define API request/response schemas and error contract.
+- [ ] Define threat model and trust boundaries.
+- [ ] Review and approve architecture baseline.
+
+**Exit criteria:** architecture diagrams, domain model, API contracts, security model, and accepted ADRs.
+
+## Phase 02 — Repository foundation
+**Status: Not started**
+
+- [ ] Backend package and configuration.
+- [ ] Frontend application foundation.
+- [ ] Database migrations.
+- [ ] Docker Compose services and health checks.
+- [ ] CI workflow, linting, formatting, and test gates.
+- [ ] Structured logging and correlation IDs.
+- [ ] Local setup verified from a clean checkout.
+
+## Phase 03 — Document intelligence
+**Status: Not started**
+
+- [ ] Upload and file validation.
+- [ ] Object storage adapter.
+- [ ] Parser interface and initial parser implementation.
+- [ ] Normalized document representation.
+- [ ] Chunking with provenance.
+- [ ] Ingestion job state machine and retries.
+- [ ] Document versioning and deletion behavior.
+
+## Phase 04 — Retrieval engine
+**Status: Not started**
+
+- [ ] Embedding interface and adapter.
+- [ ] Vector persistence and search.
+- [ ] Lexical indexing and search.
+- [ ] Metadata and permission filters.
+- [ ] Hybrid rank fusion.
+- [ ] Search API and retrieval diagnostics.
+
+## Phase 05 — Reranking and grounded generation
+**Status: Not started**
+
+- [ ] Reranker interface and baseline.
+- [ ] Evidence/context assembly.
+- [ ] Generation interface and adapter.
+- [ ] Citation contract and validation.
+- [ ] Abstention policy.
+- [ ] Answer API and conversation persistence.
+
+## Phase 06 — Enterprise security and governance
+**Status: Not started**
+
+- [ ] Authentication.
+- [ ] Tenant and collection authorization.
+- [ ] Role and membership management.
+- [ ] Cross-tenant isolation tests.
+- [ ] Audit events.
+- [ ] Secure document preview and download.
+- [ ] Prompt-injection and untrusted-content controls.
+
+## Phase 07 — Frontend
+**Status: Not started**
+
+- [ ] Authentication and workspace experience.
+- [ ] Collection management.
+- [ ] Document upload and processing status.
+- [ ] Search and answer interface.
+- [ ] Citation/source viewer.
+- [ ] Conversation history.
+- [ ] Admin and audit views.
+
+## Phase 08 — Evaluation and testing
+**Status: Not started**
+
+- [ ] Synthetic evaluation corpus and relevance labels.
+- [ ] Retrieval metrics and baseline report.
+- [ ] Citation validation tests.
+- [ ] Answer faithfulness and abstention evaluation.
+- [ ] API and browser integration tests.
+- [ ] Security regression suite.
+- [ ] Load and ingestion performance baseline.
+
+## Phase 09 — Production readiness and release
+**Status: Not started**
+
+- [ ] Operational dashboards and traces.
+- [ ] Backup and restore documentation.
+- [ ] Deployment configuration and secrets guidance.
+- [ ] Dependency and container security checks.
+- [ ] Threat-model review.
+- [ ] Clean-install verification.
+- [ ] Demo recording and screenshots.
+- [ ] README release checklist and versioned release.
+
+## Working rules
+
+- Do not mark a feature complete because a folder, interface, or placeholder exists.
+- Every phase requires test evidence and reviewable artifacts.
+- Update this roadmap in the same change that completes a phase.
+- Do not introduce a cross-project shared core during this project.
+- Keep all example data synthetic or appropriately licensed.
