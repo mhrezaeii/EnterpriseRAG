@@ -56,7 +56,7 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Document deletion and retention behavior.
 
 ## Phase 04 — Retrieval engine
-**Status: In progress — core retrieval primitives implemented; provider and API integration pending**
+**Status: In progress — lexical/hybrid retrieval and authenticated search API implemented; metadata filters and diagnostics pending**
 
 - [x] Provider-neutral embedding interface and dimension validation.
 - [x] Vector persistence schema (pgvector, 384 dimensions) and vector search primitive.
@@ -66,7 +66,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Authenticated lexical/hybrid Search API with tenant-scoped collection validation.
 - [ ] Metadata and permission filters beyond tenant/collection scope.
 - [x] Reciprocal Rank Fusion implementation.
-- [ ] Search API and retrieval diagnostics.
+- [x] Authenticated Search API; retrieval diagnostics remain pending.
 
 ## Phase 05 — Reranking and grounded generation
 **Status: Not started**
