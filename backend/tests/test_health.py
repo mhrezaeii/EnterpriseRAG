@@ -1,9 +1,11 @@
-import pytest\nfrom fastapi.testclient import TestClient
+import pytest
+from fastapi.testclient import TestClient
 
 import app.main as main_module
 from app.main import app
 
 client = TestClient(app)
+
 
 @pytest.mark.asyncio
 async def test_database_readiness_executes_probe(monkeypatch) -> None:
