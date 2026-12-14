@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from sqlalchemy import text
@@ -26,15 +26,23 @@ async def claim_next_job(session: AsyncSession, worker_id: str, lease_seconds: i
     await session.execute(
         text(
             """
-            UPDATE ingestion_jobs
-            SET status = 'failed',
-                error_message = COALESCE(error_message, 'Worker lease expired after final attempt'),
-                finished_at = now(),
-                locked_until = NULL,
-                locked_by = NULL
-            WHERE status = 'processing'
-              AND locked_until <= now()
-              AND attempts >= max_attempts
+            WITH exhausted AS (
+                UPDATE ingestion_jobs
+                SET status = 'failed',
+                    error_message = COALESCE(error_message, 'Worker lease expired after final attempt'),
+                    finished_at = now(),
+                    locked_until = NULL,
+                    locked_by = NULL
+                WHERE status = 'processing'
+                  AND locked_until <= now()
+                  AND attempts >= max_attempts
+                RETURNING tenant_id, document_id
+            )
+            UPDATE documents
+            SET status = 'failed'
+            FROM exhausted
+            WHERE documents.tenant_id = exhausted.tenant_id
+              AND documents.id = exhausted.document_id
             """
         )
     )
@@ -87,18 +95,17 @@ async def release_job_after_failure(
     job.error_message = error[:2000]
     job.locked_by = None
     job.locked_until = None
+    document = await session.get(Document, job.document_id)
     if job.attempts >= job.max_attempts:
         job.status = "failed"
-        job.finished_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc)
-        document = await session.get(Document, job.document_id)
+        job.finished_at = datetime.now(timezone.utc)
         if document is not None:
             document.status = "failed"
     else:
         job.status = "queued"
-        job.available_at = __import__("datetime").datetime.now(__import__("datetime").timezone.utc) + timedelta(
+        job.available_at = datetime.now(timezone.utc) + timedelta(
             seconds=retry_delay_seconds(job.attempts, base_seconds=base_seconds, max_seconds=max_seconds)
         )
-        document = await session.get(Document, job.document_id)
         if document is not None:
             document.status = "queued"
     await session.commit()

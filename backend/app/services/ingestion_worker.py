@@ -5,7 +5,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import delete
+from sqlalchemy import delete, select, text
 
 from app.core.config import get_settings
 from app.db.session import SessionFactory, engine
@@ -28,7 +28,7 @@ async def process_job(job_id: str) -> None:
             return
         document = await session.get(Document, job.document_id)
         version = await session.scalar(
-            __import__("sqlalchemy").select(DocumentVersion).where(
+            select(DocumentVersion).where(
                 DocumentVersion.document_id == job.document_id,
                 DocumentVersion.tenant_id == job.tenant_id,
             )
@@ -83,11 +83,32 @@ async def process_job(job_id: str) -> None:
                 ]
             )
             document.status = "ready"
-            job.status = "completed"
-            job.finished_at = datetime.now(timezone.utc)
-            job.error_message = None
-            job.locked_until = None
-            job.locked_by = None
+            await session.flush()
+            lease_result = await session.execute(
+                text(
+                    """
+                    UPDATE ingestion_jobs
+                    SET status = 'completed',
+                        finished_at = :finished_at,
+                        error_message = NULL,
+                        locked_until = NULL,
+                        locked_by = NULL
+                    WHERE id = :job_id
+                      AND status = 'processing'
+                      AND locked_by = :worker_id
+                      AND locked_until > now()
+                    """
+                ),
+                {
+                    "job_id": uuid.UUID(job_id),
+                    "worker_id": WORKER_ID,
+                    "finished_at": datetime.now(timezone.utc),
+                },
+            )
+            if lease_result.rowcount != 1:
+                await session.rollback()
+                logger.warning("ingestion_lease_lost", extra={"job_id": job_id, "worker_id": WORKER_ID})
+                return
             await session.commit()
         except Exception as exc:
             await session.rollback()
