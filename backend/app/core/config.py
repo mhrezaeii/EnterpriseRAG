@@ -15,6 +15,11 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 30
     storage_path: str = "/data/documents"
     max_upload_bytes: int = 10 * 1024 * 1024
+    embedding_base_url: str | None = None
+    embedding_model: str | None = None
+    embedding_api_key: str | None = None
+    embedding_dimensions: int = 384
+    embedding_timeout_seconds: float = 30.0
 
 
 @lru_cache
