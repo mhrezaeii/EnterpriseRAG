@@ -1,0 +1,146 @@
+import hashlib
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, UploadFile, status
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.api.dependencies import TenantContext, get_tenant_context
+from app.core.config import get_settings
+from app.db.session import SessionFactory, get_session
+from app.models.knowledge import Collection, Document, DocumentVersion, IngestionJob
+from app.schemas.documents import DocumentRead, IngestionJobRead
+from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_text
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
+TenantDep = Annotated[TenantContext, Depends(get_tenant_context)]
+
+
+async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_id: uuid.UUID, file_path: Path, extension: str) -> None:
+    async with SessionFactory() as session:
+        job = await session.get(IngestionJob, job_id)
+        document = await session.get(Document, document_id)
+        version = await session.get(DocumentVersion, version_id)
+        if job is None or document is None or version is None:
+            return
+        try:
+            job.status = "processing"
+            document.status = "processing"
+            await session.commit()
+            extracted = extract_text(file_path, extension)
+            if not extracted:
+                raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
+            version.extracted_text = extracted
+            document.status = "ready"
+            job.status = "completed"
+            job.finished_at = datetime.now(timezone.utc)
+            await session.commit()
+        except Exception as exc:
+            await session.rollback()
+            job = await session.get(IngestionJob, job_id)
+            document = await session.get(Document, document_id)
+            if job is not None:
+                job.status = "failed"
+                job.error_message = str(exc)[:2000]
+                job.finished_at = datetime.now(timezone.utc)
+            if document is not None:
+                document.status = "failed"
+            await session.commit()
+
+
+@router.post("", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED)
+async def upload_document(
+    background_tasks: BackgroundTasks,
+    session: SessionDep,
+    context: TenantDep,
+    collection_id: uuid.UUID,
+    file: UploadFile = File(...),
+):
+    collection = await session.scalar(
+        select(Collection).where(Collection.id == collection_id, Collection.tenant_id == context.tenant_id)
+    )
+    if collection is None:
+        raise HTTPException(status_code=404, detail="Collection not found")
+
+    filename = Path(file.filename or "upload").name
+    extension = Path(filename).suffix.lower()
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, TXT, Markdown")
+    content_type = (file.content_type or "").lower()
+    if content_type not in CONTENT_TYPES[extension]:
+        raise HTTPException(status_code=415, detail="File extension and content type do not match")
+
+    settings = get_settings()
+    content = await file.read(settings.max_upload_bytes + 1)
+    if not content:
+        raise HTTPException(status_code=400, detail="Empty files are not allowed")
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail="File exceeds the 10 MiB upload limit")
+    if extension == ".pdf" and not content.startswith(b"%PDF-"):
+        raise HTTPException(status_code=415, detail="Invalid PDF signature")
+    if extension == ".docx" and not content.startswith(b"PK"):
+        raise HTTPException(status_code=415, detail="Invalid DOCX container")
+
+    digest = hashlib.sha256(content).hexdigest()
+    duplicate = await session.scalar(
+        select(DocumentVersion.id)
+        .join(Document, Document.id == DocumentVersion.document_id)
+        .where(
+            DocumentVersion.tenant_id == context.tenant_id,
+            DocumentVersion.content_sha256 == digest,
+            Document.collection_id == collection_id,
+            Document.status != "deleted",
+        )
+    )
+    if duplicate is not None:
+        raise HTTPException(status_code=409, detail="This file already exists in the collection")
+
+    document_id, version_id, job_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+    storage_root = Path(settings.storage_path).resolve()
+    tenant_dir = storage_root / str(context.tenant_id)
+    tenant_dir.mkdir(parents=True, exist_ok=True)
+    file_path = tenant_dir / f"{version_id}{extension}"
+    file_path.write_bytes(content)
+    try:
+        document = Document(
+            id=document_id, tenant_id=context.tenant_id, collection_id=collection_id,
+            title=Path(filename).stem[:255], status="queued",
+        )
+        version = DocumentVersion(
+            id=version_id, tenant_id=context.tenant_id, document_id=document_id,
+            version_number=1, source_filename=filename[:255], content_sha256=digest,
+            storage_key=str(file_path.relative_to(storage_root)),
+        )
+        job = IngestionJob(id=job_id, tenant_id=context.tenant_id, document_id=document_id, status="queued")
+        session.add_all([document, version, job])
+        await session.commit()
+    except Exception:
+        await session.rollback()
+        file_path.unlink(missing_ok=True)
+        raise
+
+    background_tasks.add_task(process_ingestion, job_id, version_id, document_id, file_path, extension)
+    await session.refresh(document)
+    return document
+
+
+@router.get("", response_model=list[DocumentRead])
+async def list_documents(session: SessionDep, context: TenantDep, collection_id: uuid.UUID | None = None):
+    query = select(Document).where(Document.tenant_id == context.tenant_id, Document.status != "deleted")
+    if collection_id is not None:
+        query = query.where(Document.collection_id == collection_id)
+    return list((await session.scalars(query.order_by(Document.created_at.desc()))).all())
+
+
+@router.get("/jobs/{job_id}", response_model=IngestionJobRead)
+async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: TenantDep):
+    job = await session.scalar(
+        select(IngestionJob).where(IngestionJob.id == job_id, IngestionJob.tenant_id == context.tenant_id)
+    )
+    if job is None:
+        raise HTTPException(status_code=404, detail="Ingestion job not found")
+    return job
