@@ -34,7 +34,9 @@ async def process_job(job_id: str) -> None:
             )
         )
         if document is None or version is None:
-            await release_job_after_failure(session, job.id, "Document or document version is missing", worker_id=WORKER_ID)
+            await release_job_after_failure(
+                session, job.id, "Document or document version is missing", worker_id=WORKER_ID
+            )
             return
         try:
             file_path = resolve_storage_path(Path(settings.storage_path), version.storage_key)
