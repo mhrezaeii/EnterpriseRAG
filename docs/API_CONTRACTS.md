@@ -134,35 +134,37 @@ Retrieval exclusion must take effect before asynchronous physical cleanup.
 ### Search
 `POST /search`
 
+Requires a bearer token. Search is scoped to the authenticated tenant and the supplied collections.
+
 Request:
 ```json
 {
   "query": "termination clause for supplier agreements",
   "collection_ids": ["uuid"],
-  "top_k": 10,
-  "filters": { "document_type": ["contract"] }
+  "limit": 10
 }
 ```
 
-Response data:
+Response:
 ```json
 {
+  "query": "termination clause for supplier agreements",
+  "mode": "hybrid",
   "results": [
     {
       "chunk_id": "uuid",
       "document_id": "uuid",
-      "document_version_id": "uuid",
-      "filename": "supplier-agreement.pdf",
-      "page_number": 12,
-      "section_path": ["Termination"],
-      "excerpt": "Either party may terminate...",
-      "score": 0.87
+      "content": "Either party may terminate...",
+      "score": 0.031,
+      "page_start": 12,
+      "page_end": 12,
+      "section": "Termination"
     }
   ]
 }
 ```
 
-Scores are diagnostic values, not calibrated probabilities.
+When no embedding provider is configured, the endpoint returns `mode: "lexical"`. With a configured compatible provider and indexed vectors, it returns `mode: "hybrid"`. Scores are retrieval diagnostics, not calibrated probabilities. A collection outside the caller's tenant is concealed with a 404 response.
 
 ### Ask question
 `POST /answers`
