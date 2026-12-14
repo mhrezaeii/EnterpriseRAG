@@ -36,11 +36,11 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend package and configuration.
 - [x] Frontend application foundation (Next.js App Router shell; live API integration pending).
 - [x] Database migrations (initial schema and ingestion jobs).
-- [x] Docker Compose services and database health check.
-- [x] CI workflow and backend test gate.
-- [ ] Linting, formatting, and coverage gates (frontend lint/typecheck/build workflow added; backend quality gates pending).
-- [ ] Structured logging and correlation IDs.
-- [ ] Local setup verified from a clean checkout.
+- [x] Docker Compose services, database health check, and API database-readiness health check.
+- [x] CI workflow with backend lint, migration-chain validation, tests, and Compose configuration validation.
+- [x] Backend Ruff lint gate and frontend lint/typecheck/build workflow.\n- [ ] Formatting and coverage-threshold gates.
+- [x] Structured JSON request logs and validated request correlation IDs (`X-Request-ID`).
+- [ ] Full clean-checkout Docker Compose startup and local setup verification (CI validates configuration, not service startup).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — initial ingestion path implemented**
