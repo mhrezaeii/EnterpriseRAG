@@ -51,7 +51,7 @@ Run backend tests:
 ```bash
 cd backend
 python -m pip install -e ".[dev]"
-pytest -q
+pytest --cov=app --cov-report=term-missing
 ```
 
 ## Product problem
