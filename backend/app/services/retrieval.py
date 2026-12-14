@@ -22,7 +22,7 @@ async def vector_search(session: AsyncSession, *, tenant_id: uuid.UUID, collecti
     if not collection_ids or limit <= 0:
         return []
     if len(query_vector) != 384:
-        raise ValueError(f\"Expected 384 embedding dimensions, got {len(query_vector)}\")
+        raise ValueError(f"Expected 384 embedding dimensions, got {len(query_vector)}")
     distance = Chunk.embedding.cosine_distance(query_vector)
     rows = (await session.execute(
         select(Chunk, distance.label("distance"))
