@@ -34,7 +34,7 @@ async def process_job(job_id: str) -> None:
             )
         )
         if document is None or version is None:
-            await release_job_after_failure(session, job.id, "Document or document version is missing")
+            await release_job_after_failure(session, job.id, "Document or document version is missing", worker_id=WORKER_ID)
             return
         try:
             file_path = resolve_storage_path(Path(settings.storage_path), version.storage_key)
@@ -118,6 +118,7 @@ async def process_job(job_id: str) -> None:
                 uuid.UUID(job_id),
                 str(exc),
                 base_seconds=settings.ingestion_retry_base_seconds,
+                worker_id=WORKER_ID,
             )
 
 

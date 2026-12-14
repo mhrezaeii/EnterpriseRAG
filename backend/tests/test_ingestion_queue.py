@@ -94,7 +94,7 @@ async def test_release_job_schedules_retry_and_requeues_document() -> None:
         commit = AsyncMock()
 
     session = Session()
-    await release_job_after_failure(session, job.id, "temporary failure")
+    await release_job_after_failure(session, job.id, "temporary failure", worker_id="worker-1")
 
     assert job.status == "queued"
     assert job.error_message == "temporary failure"
@@ -127,7 +127,7 @@ async def test_release_job_marks_final_attempt_failed() -> None:
         commit = AsyncMock()
 
     session = Session()
-    await release_job_after_failure(session, job.id, "permanent failure")
+    await release_job_after_failure(session, job.id, "permanent failure", worker_id="worker-1")
 
     assert job.status == "failed"
     assert job.finished_at is not None

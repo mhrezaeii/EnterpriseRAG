@@ -86,11 +86,12 @@ async def release_job_after_failure(
     *,
     base_seconds: int = 5,
     max_seconds: int = 300,
+    worker_id: str,
 ) -> None:
     from app.models.knowledge import Document, IngestionJob
 
     job = await session.get(IngestionJob, job_id)
-    if job is None:
+    if job is None or job.status != "processing" or job.locked_by != worker_id:
         return
     job.error_message = error[:2000]
     job.locked_by = None
