@@ -41,6 +41,7 @@ def test_storage_key_cannot_escape_storage_root(tmp_path: Path, storage_key: str
     with pytest.raises(ValueError, match="outside"):
         resolve_storage_path(tmp_path / "documents", storage_key)
 
+
 @pytest.mark.asyncio
 async def test_claim_next_job_leases_one_job_with_skip_locked() -> None:
     job_id = uuid.uuid4()

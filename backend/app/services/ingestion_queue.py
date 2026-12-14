@@ -111,6 +111,7 @@ async def release_job_after_failure(
             document.status = "queued"
     await session.commit()
 
+
 async def renew_job_lease(
     session: AsyncSession,
     job_id,

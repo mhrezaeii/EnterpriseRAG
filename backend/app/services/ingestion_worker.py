@@ -137,6 +137,7 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
                 worker_id=WORKER_ID,
             )
 
+
 async def maintain_job_lease(
     job_id: str,
     stop_event: asyncio.Event,
