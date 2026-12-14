@@ -15,6 +15,8 @@ from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, I
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
 from app.services.chunking import chunk_segments
 from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_segments
+from app.services.embedding_factory import get_embedding_provider
+from app.services.embeddings import validate_embedding
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -38,6 +40,13 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
                 raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
             version.extracted_text = extracted
             chunks = chunk_segments(segments, chunk_size=1000, overlap=150)
+            provider = get_embedding_provider()
+            embeddings = await provider.embed_documents([chunk.text for chunk in chunks]) if provider else []
+            if provider and len(embeddings) != len(chunks):
+                raise ValueError("Embedding provider returned a mismatched batch size")
+            if provider:
+                for embedding in embeddings:
+                    validate_embedding(embedding, provider.dimensions)
             session.add_all([
                 Chunk(
                     tenant_id=document.tenant_id,
@@ -51,8 +60,10 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
                     section=chunk.section,
                     start_char=chunk.start_char,
                     end_char=chunk.end_char,
+                    embedding=embeddings[index].vector if provider else None,
+                    embedding_model=embeddings[index].model if provider else None,
                 )
-                for chunk in chunks
+                for index, chunk in enumerate(chunks)
             ])
             document.status = "ready"
             job.status = "completed"
