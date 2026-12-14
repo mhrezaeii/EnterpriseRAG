@@ -22,6 +22,7 @@ services:
       DATABASE_URL: postgresql+asyncpg://enterprise_rag:enterprise_rag@db:5432/enterprise_rag
       ENVIRONMENT: development
       LOG_LEVEL: INFO
+    command: sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
     ports:
       - "8000:8000"
     depends_on:
