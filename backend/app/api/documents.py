@@ -12,7 +12,7 @@ from app.api.dependencies import TenantContext, get_tenant_context
 from app.core.config import get_settings
 from app.db.session import SessionFactory, get_session
 from app.models.knowledge import Collection, Document, DocumentVersion, IngestionJob
-from app.schemas.documents import DocumentRead, IngestionJobRead
+from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
 from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_text
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -52,7 +52,7 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
             await session.commit()
 
 
-@router.post("", response_model=DocumentRead, status_code=status.HTTP_202_ACCEPTED)
+@router.post("", response_model=DocumentUploadResponse, status_code=status.HTTP_202_ACCEPTED)
 async def upload_document(
     background_tasks: BackgroundTasks,
     session: SessionDep,
