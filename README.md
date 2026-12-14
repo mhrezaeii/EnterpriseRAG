@@ -4,7 +4,7 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Early implementation. The backend includes tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval, configurable embeddings, lexical/hybrid search, organization role gates, and collection-level read/write grants. Durable queues, OCR, reranking, grounded answer generation, frontend, membership lifecycle, audit controls, and production security hardening remain outstanding.
+> **Project status:** Early implementation. The repository now includes a responsive Next.js workspace shell, tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval, configurable embeddings, lexical/hybrid search, organization role gates, and collection-level read/write grants. The frontend is a non-functional foundation preview; API integration, durable queues, OCR, reranking, grounded answer generation, membership lifecycle, audit controls, and production security hardening remain outstanding.
 
 ## Current implementation
 - FastAPI application and versioned API router.
@@ -22,7 +22,8 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - pgvector cosine search, PostgreSQL full-text search, and Reciprocal Rank Fusion.
 - Authenticated `POST /api/v1/search` with tenant and collection permission enforcement.
 - OpenAI-compatible embedding adapter usable with local or hosted inference endpoints.
-- Docker Compose development environment.
+- Docker Compose development environment with PostgreSQL, API, and web application.
+- Next.js App Router frontend foundation with responsive workspace dashboard shell (live API integration pending).
 - Pytest checks for health, request validation, identity context, embedding batches, retrieval fusion, and organization role gates.
 - GitHub Actions backend test workflow.
 
@@ -42,7 +43,7 @@ Requirements: Docker Compose and Python 3.11+ for local test execution.
 docker compose up --build
 ```
 
-The API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`. PostgreSQL uses the pgvector-enabled image. To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, a local OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If these settings are omitted, lexical search remains available.
+The web workspace is available at `http://localhost:3000`; the API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`. PostgreSQL uses the pgvector-enabled image. To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, a local OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If these settings are omitted, lexical search remains available.
 
 Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints. Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
 
@@ -91,14 +92,14 @@ The system is organized around replaceable API/application, document pipeline, r
 ## Roadmap
 | Phase | Status |
 |---|---|
-| 00 — Product discovery and requirements | In progress |
-| 01 — Architecture and technical decisions | In progress |
+| 00 — Product discovery and requirements | Complete |
+| 01 — Architecture and technical decisions | Complete |
 | 02 — Repository foundation | In progress |
 | 03 — Document intelligence | In progress |
 | 04 — Retrieval engine | In progress |
 | 05 — Reranking and grounded generation | Not started |
 | 06 — Enterprise security and governance | Not started |
-| 07 — Frontend | Not started |
+| 07 — Frontend | Foundation started (Phase 02 web shell only) |
 | 08 — Evaluation and testing | Not started |
 | 09 — Production readiness and release | Not started |
 
