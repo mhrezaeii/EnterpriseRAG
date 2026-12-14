@@ -11,8 +11,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import TenantContext, get_tenant_context
 from app.core.config import get_settings
 from app.db.session import SessionFactory, get_session
-from app.models.knowledge import Collection, Document, DocumentVersion, IngestionJob
+from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
+from app.services.chunking import TextSegment, chunk_segments
 from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_text
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -35,6 +36,23 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
             if not extracted:
                 raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
             version.extracted_text = extracted
+            chunks = chunk_segments([TextSegment(extracted)], chunk_size=1000, overlap=150)
+            session.add_all([
+                Chunk(
+                    tenant_id=document.tenant_id,
+                    collection_id=document.collection_id,
+                    document_id=document.id,
+                    version_id=version.id,
+                    chunk_index=chunk.chunk_index,
+                    content=chunk.text,
+                    page_start=chunk.page_start,
+                    page_end=chunk.page_end,
+                    section=chunk.section,
+                    start_char=chunk.start_char,
+                    end_char=chunk.end_char,
+                )
+                for chunk in chunks
+            ])
             document.status = "ready"
             job.status = "completed"
             job.finished_at = datetime.now(timezone.utc)
