@@ -4,13 +4,13 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Early implementation. The backend foundation, initial persistence models, tenant-scoped collection API, migration, and local container topology are in place. Authentication, document ingestion, retrieval, and answer generation are not implemented yet.
+> **Project status:** Early implementation. The backend foundation, JWT authentication, tenant-scoped collection API, initial PostgreSQL migrations, and first document-ingestion path are implemented. Retrieval, chunking, durable worker queues, OCR, and answer generation are not implemented yet.
 
 ## Current implementation
 - FastAPI application and versioned API router.
 - SQLAlchemy 2 async persistence layer.
-- Initial PostgreSQL schema for tenants, users, memberships, collections, documents, and document versions.
-- Alembic migration `0001_initial`.
+- Initial PostgreSQL schema for tenants, users, memberships, collections, documents, document versions, and ingestion jobs.
+- Alembic migrations `0001_initial` and `0002_ingestion_jobs`.
 - Email/password registration and login with Argon2 password hashing and signed JWT access tokens.
 - Tenant membership is revalidated on authenticated requests.
 - Tenant-scoped collection create/list endpoints.
@@ -21,7 +21,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Pytest checks for health, request validation, and identity-context validation.
 - GitHub Actions backend test workflow.
 
-## Run locally
+### Ingestion limitations\n\n- Files are stored on a local Docker volume; an S3-compatible storage adapter is not implemented.\n- Processing currently uses FastAPI background tasks, not a durable queue. A process restart can interrupt an in-flight job.\n- Scanned PDFs require OCR, which is not enabled.\n- Extracted text is persisted against a document version; chunking, embeddings, and retrieval are the next implementation stage.\n\n## Run locally
 Requirements: Docker Compose and Python 3.11+ for local test execution.
 
 ```bash
