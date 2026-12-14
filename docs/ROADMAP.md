@@ -3,20 +3,20 @@
 Status is updated only when the phase exit criteria are met.
 
 ## Phase 00 — Product discovery and requirements
-**Status: In progress — review and freeze pending**
+**Status: Complete — v0.1 scope approved and portfolio completion gates recorded**
 
 - [x] Define product problem and intended users.
 - [x] Define core user journeys.
 - [x] Define initial functional requirements and priorities.
 - [x] Define non-functional requirements.
 - [x] Define initial demo scenario.
-- [ ] Review requirements against implementation constraints.
-- [ ] Freeze v0.1 product scope.
+- [x] Review requirements against implementation constraints.
+- [x] Freeze v0.1 product scope and record final portfolio acceptance requirements.
 
 **Exit criteria:** approved product scope, explicit non-goals, and testable acceptance gates.
 
 ## Phase 01 — Architecture and technical decisions
-**Status: In progress**
+**Status: Complete — v0.1 architecture baseline approved; provider and scale decisions remain evidence-driven**
 
 - [x] Define logical component boundaries.
 - [x] Define document lifecycle and retrieval flow.
@@ -26,7 +26,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Define detailed domain model and database constraints.
 - [x] Define API request/response schemas and error contract.
 - [x] Define threat model and trust boundaries.
-- [ ] Review and approve architecture baseline.
+- [x] Review and approve architecture baseline.
 
 **Exit criteria:** architecture diagrams, domain model, API contracts, security model, and accepted ADRs.
 
