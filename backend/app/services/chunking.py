@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-import re
 
 
 @dataclass(frozen=True, slots=True)
@@ -30,7 +29,7 @@ def chunk_segments(segments: list[TextSegment], *, chunk_size: int = 1000, overl
 
     chunks: list[TextChunk] = []
     for segment in segments:
-        text = re.sub(r"\\s+", " ", segment.text).strip()
+        text = segment.text
         if not text:
             continue
         start = 0
