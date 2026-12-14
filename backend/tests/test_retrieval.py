@@ -7,10 +7,13 @@ def item(value: int) -> RetrievedChunk:
     return RetrievedChunk(uuid.UUID(int=value), uuid.UUID(int=100 + value), f"chunk-{value}", 0.5, None, None, None)
 
 
-def test_rrf_promotes_documents_ranked_well_by_both_retrievers() -> None:
-    fused = reciprocal_rank_fusion([item(1), item(2)], [item(2), item(1)])
-    assert fused[0].chunk_id == item(1).chunk_id or fused[0].chunk_id == item(2).chunk_id
-    assert fused[0].score == fused[1].score
+def test_rrf_promotes_results_ranked_well_by_both_retrievers() -> None:
+    fused = reciprocal_rank_fusion(
+        [item(1), item(2), item(3)],
+        [item(1), item(4), item(5)],
+    )
+    assert fused[0].chunk_id == item(1).chunk_id
+    assert fused[0].score > fused[1].score
 
 
 def test_rrf_deduplicates_results_within_each_ranked_list() -> None:
