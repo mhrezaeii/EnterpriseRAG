@@ -6,7 +6,7 @@ from pydantic import BaseModel, ConfigDict
 
 class CollectionGrantCreate(BaseModel):
     user_id: uuid.UUID
-    permission: Literal["read", "write", "manage"] = "read"
+    permission: Literal["read", "write"] = "read"
 
 
 class CollectionGrantRead(BaseModel):
