@@ -14,14 +14,19 @@ from app.services.chunking import chunk_segments
 from app.services.document_parser import parse_document
 from app.services.embedding_factory import get_embedding_provider
 from app.services.embeddings import validate_embedding
-from app.services.ingestion_queue import claim_next_job, release_job_after_failure, resolve_storage_path
+from app.services.ingestion_queue import (
+    claim_next_job,
+    release_job_after_failure,
+    renew_job_lease,
+    resolve_storage_path,
+)
 
 logger = logging.getLogger("app.ingestion")
 settings = get_settings()
 WORKER_ID = f"{socket.gethostname()}-{uuid.uuid4().hex[:12]}"
 
 
-async def process_job(job_id: str) -> None:
+async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> None:
     async with SessionFactory() as session:
         job = await session.get(IngestionJob, uuid.UUID(job_id))
         if job is None or job.status != "processing" or job.locked_by != WORKER_ID:
@@ -44,7 +49,10 @@ async def process_job(job_id: str) -> None:
             if not file_path.is_file():
                 raise FileNotFoundError("Uploaded source file is missing from persistent storage")
 
-            normalized = parse_document(file_path, extension, title=document.title)
+            normalized = await asyncio.to_thread(parse_document, file_path, extension, title=document.title)
+            if lease_lost is not None and lease_lost.is_set():
+                await session.rollback()
+                return
             segments = normalized.to_text_segments()
             extracted = "\n".join(segment.text for segment in segments).strip()
             if not extracted:
@@ -57,10 +65,16 @@ async def process_job(job_id: str) -> None:
             embeddings = await provider.embed_documents([chunk.text for chunk in chunks]) if provider else []
             if provider and len(embeddings) != len(chunks):
                 raise ValueError("Embedding provider returned a mismatched batch size")
+            if lease_lost is not None and lease_lost.is_set():
+                await session.rollback()
+                return
             if provider:
                 for embedding in embeddings:
                     validate_embedding(embedding, provider.dimensions)
 
+            if lease_lost is not None and lease_lost.is_set():
+                await session.rollback()
+                return
             version.extracted_text = extracted
             version.normalized_content = normalized.to_dict()
             await session.execute(delete(Chunk).where(Chunk.version_id == version.id))
@@ -124,6 +138,39 @@ async def process_job(job_id: str) -> None:
             )
 
 
+
+async def maintain_job_lease(
+    job_id: str,
+    stop_event: asyncio.Event,
+    lease_lost: asyncio.Event,
+) -> None:
+    """Keep long-running ingestion jobs leased; stop processing if ownership is lost."""
+    interval = max(1, settings.ingestion_lease_seconds // 3)
+    try:
+        while True:
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=interval)
+                return
+            except TimeoutError:
+                pass
+            async with SessionFactory() as session:
+                renewed = await renew_job_lease(
+                    session,
+                    uuid.UUID(job_id),
+                    WORKER_ID,
+                    settings.ingestion_lease_seconds,
+                )
+            if not renewed:
+                lease_lost.set()
+                logger.warning("ingestion_lease_lost", extra={"job_id": job_id, "worker_id": WORKER_ID})
+                return
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        lease_lost.set()
+        logger.exception("ingestion_lease_heartbeat_failed", extra={"job_id": job_id, "worker_id": WORKER_ID})
+
+
 async def run_worker() -> None:
     logger.info("ingestion_worker_started", extra={"worker_id": WORKER_ID})
     try:
@@ -138,7 +185,16 @@ async def run_worker() -> None:
                 if job_id is None:
                     await asyncio.sleep(settings.ingestion_poll_interval_seconds)
                     continue
-                await process_job(job_id)
+                stop_heartbeat = asyncio.Event()
+                lease_lost = asyncio.Event()
+                heartbeat_task = asyncio.create_task(
+                    maintain_job_lease(job_id, stop_heartbeat, lease_lost)
+                )
+                try:
+                    await process_job(job_id, lease_lost)
+                finally:
+                    stop_heartbeat.set()
+                    await heartbeat_task
             except asyncio.CancelledError:
                 raise
             except Exception:

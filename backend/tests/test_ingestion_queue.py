@@ -133,3 +133,67 @@ async def test_release_job_marks_final_attempt_failed() -> None:
     assert job.finished_at is not None
     assert document.status == "failed"
     session.commit.assert_awaited_once()
+
+
+
+@pytest.mark.asyncio
+async def test_renew_job_lease_updates_only_owned_live_lease() -> None:
+    from app.services.ingestion_queue import renew_job_lease
+
+    class Result:
+        rowcount = 1
+
+    class Session:
+        def __init__(self):
+            self.statement = ""
+            self.params = None
+            self.committed = False
+
+        async def execute(self, statement, params=None):
+            self.statement = str(statement)
+            self.params = params
+            return Result()
+
+        async def commit(self):
+            self.committed = True
+
+    session = Session()
+    renewed = await renew_job_lease(session, uuid.uuid4(), "worker-1", 900)
+
+    assert renewed is True
+    assert "locked_by = :worker_id" in session.statement
+    assert "locked_until > now()" in session.statement
+    assert session.params["lease_seconds"] == 900
+    assert session.committed is True
+
+
+@pytest.mark.asyncio
+async def test_renew_job_lease_rejects_lost_ownership() -> None:
+    from app.services.ingestion_queue import renew_job_lease
+
+    class Result:
+        rowcount = 0
+
+    class Session:
+        async def execute(self, statement, params=None):
+            return Result()
+
+        commit = AsyncMock()
+
+    session = Session()
+    renewed = await renew_job_lease(session, uuid.uuid4(), "stale-worker", 900)
+
+    assert renewed is False
+    session.commit.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_renew_job_lease_rejects_non_positive_duration() -> None:
+    from app.services.ingestion_queue import renew_job_lease
+
+    class Session:
+        async def execute(self, statement, params=None):
+            raise AssertionError("database must not be queried")
+
+    with pytest.raises(ValueError, match="lease_seconds"):
+        await renew_job_lease(Session(), uuid.uuid4(), "worker-1", 0)

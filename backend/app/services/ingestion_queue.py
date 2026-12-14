@@ -110,3 +110,31 @@ async def release_job_after_failure(
         if document is not None:
             document.status = "queued"
     await session.commit()
+
+
+
+async def renew_job_lease(
+    session: AsyncSession,
+    job_id,
+    worker_id: str,
+    lease_seconds: int,
+) -> bool:
+    """Extend a live lease only while this worker still owns the processing job."""
+    if lease_seconds < 1:
+        raise ValueError("lease_seconds must be at least 1")
+    result = await session.execute(
+        text(
+            """
+            UPDATE ingestion_jobs
+            SET locked_until = now() + (:lease_seconds * interval '1 second')
+            WHERE id = :job_id
+              AND status = 'processing'
+              AND locked_by = :worker_id
+              AND locked_until > now()
+            """
+        ),
+        {"job_id": job_id, "worker_id": worker_id, "lease_seconds": lease_seconds},
+    )
+    renewed = result.rowcount == 1
+    await session.commit()
+    return renewed
