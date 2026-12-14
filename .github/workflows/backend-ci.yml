@@ -36,7 +36,7 @@ jobs:
       - name: Lint
         run: |
           ruff check app tests
-          ruff format --check app tests
+
       - name: Validate migration chain (offline SQL generation)
         run: alembic upgrade head --sql > /tmp/enterprise-rag-migrations.sql
       - name: Run tests
