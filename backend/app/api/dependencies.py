@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.security import decode_access_token
 from app.db.session import get_session
 from app.models.identity import Membership
+from app.models.knowledge import Collection, CollectionGrant
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -19,6 +20,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 class TenantContext:
     tenant_id: uuid.UUID
     user_id: uuid.UUID
+    role: str
 
 
 async def get_tenant_context(
@@ -35,11 +37,53 @@ async def get_tenant_context(
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token") from exc
 
     membership = await session.scalar(
-        select(Membership.id).where(
+        select(Membership).where(
             Membership.user_id == user_id,
             Membership.tenant_id == tenant_id,
         )
     )
     if membership is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organization membership is not active")
-    return TenantContext(tenant_id=tenant_id, user_id=user_id)
+    return TenantContext(tenant_id=tenant_id, user_id=user_id, role=membership.role)
+
+
+def require_roles(*allowed_roles: str):
+    async def dependency(context: Annotated[TenantContext, Depends(get_tenant_context)]) -> TenantContext:
+        if context.role not in allowed_roles:
+            raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Insufficient organization role")
+        return context
+    return dependency
+
+
+async def accessible_collection_ids(session: AsyncSession, context: TenantContext) -> list[uuid.UUID]:
+    if context.role in {"owner", "admin"}:
+        result = await session.scalars(select(Collection.id).where(Collection.tenant_id == context.tenant_id))
+        return list(result.all())
+    result = await session.scalars(
+        select(CollectionGrant.collection_id).where(
+            CollectionGrant.tenant_id == context.tenant_id,
+            CollectionGrant.user_id == context.user_id,
+            CollectionGrant.permission.in_(["read", "write", "manage"]),
+        )
+    )
+    return list(result.all())
+
+
+async def has_collection_permission(
+    session: AsyncSession, context: TenantContext, collection_id: uuid.UUID, required: str = "read"
+) -> bool:
+    if context.role in {"owner", "admin"}:
+        return await session.scalar(select(Collection.id).where(
+            Collection.id == collection_id, Collection.tenant_id == context.tenant_id
+        )) is not None
+    permissions = {
+        "read": ["read", "write", "manage"],
+        "write": ["write", "manage"],
+        "manage": ["manage"],
+    }
+    return await session.scalar(select(CollectionGrant.id).where(
+        CollectionGrant.tenant_id == context.tenant_id,
+        CollectionGrant.collection_id == collection_id,
+        CollectionGrant.user_id == context.user_id,
+        CollectionGrant.permission.in_(permissions[required]),
+    )) is not None
