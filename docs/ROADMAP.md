@@ -49,20 +49,21 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Object storage adapter (current storage is a local persistent volume).
 - [x] Initial parser implementation for PDF, DOCX, TXT, and Markdown.
 - [ ] Normalized document representation.
-- [ ] Chunking with provenance.
+- [x] Chunking with source offsets, PDF page numbers, and DOCX heading context.
 - [x] Ingestion job status tracking (FastAPI background tasks; not yet durable across process restarts).
 - [ ] Retry policy and worker queue.
 - [x] Initial document version record and SHA-256 duplicate detection.
 - [ ] Document deletion and retention behavior.
 
 ## Phase 04 — Retrieval engine
-**Status: Not started**
+**Status: In progress — core retrieval primitives implemented; provider and API integration pending**
 
-- [ ] Embedding interface and adapter.
-- [ ] Vector persistence and search.
-- [ ] Lexical indexing and search.
-- [ ] Metadata and permission filters.
-- [ ] Hybrid rank fusion.
+- [x] Provider-neutral embedding interface and dimension validation.
+- [x] Vector persistence schema (pgvector, 384 dimensions) and vector search primitive.
+- [x] PostgreSQL full-text index and lexical search primitive.
+- [ ] Concrete embedding provider adapter and ingestion-time embedding generation.
+- [ ] Metadata and permission filters beyond tenant/collection scope.
+- [x] Reciprocal Rank Fusion implementation.
 - [ ] Search API and retrieval diagnostics.
 
 ## Phase 05 — Reranking and grounded generation
