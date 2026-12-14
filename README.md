@@ -25,7 +25,16 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Pytest checks for health, request validation, and identity-context validation.
 - GitHub Actions backend test workflow.
 
-### Ingestion limitations\n\n- Files are stored on a local Docker volume; an S3-compatible storage adapter is not implemented.\n- Processing currently uses FastAPI background tasks, not a durable queue. A process restart can interrupt an in-flight job.\n- Scanned PDFs require OCR, which is not enabled.\n- Extracted text is persisted against a document version; chunking, embeddings, and retrieval are the next implementation stage.\n\n## Run locally
+### Ingestion and retrieval limitations
+
+- Files are stored on a local Docker volume; an S3-compatible storage adapter is not implemented.
+- Processing currently uses FastAPI background tasks, not a durable queue. A process restart can interrupt an in-flight job.
+- Scanned PDFs require OCR, which is not enabled.
+- Embeddings are optional. Without provider configuration, ingestion still stores chunks and search runs in lexical mode.
+- The pgvector schema is fixed at 384 dimensions; the configured embedding model must return exactly 384 values.
+- Search returns retrieved chunks only. Reranking, grounded answer generation, citations, and abstention are not implemented.
+
+## Run locally
 Requirements: Docker Compose and Python 3.11+ for local test execution.
 
 ```bash
