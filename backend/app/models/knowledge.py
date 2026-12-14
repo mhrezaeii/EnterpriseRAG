@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 
 from pgvector.sqlalchemy import Vector
-from sqlalchemy import Computed, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, func
+from sqlalchemy import CheckConstraint, Computed, DateTime, ForeignKey, ForeignKeyConstraint, Index, Integer, String, Text, UniqueConstraint, func
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -29,6 +29,7 @@ class CollectionGrant(Base):
     __tablename__ = "collection_grants"
     __table_args__ = (
         UniqueConstraint("tenant_id", "collection_id", "user_id", name="uq_collection_grant_user"),
+        CheckConstraint("permission IN ('read', 'write')", name="ck_collection_grant_permission"),
         ForeignKeyConstraint(
             ["tenant_id", "collection_id"],
             ["collections.tenant_id", "collections.id"],
