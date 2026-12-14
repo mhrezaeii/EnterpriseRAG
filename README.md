@@ -4,19 +4,23 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Early implementation. The backend foundation, JWT authentication, tenant-scoped collection API, initial PostgreSQL migrations, and first document-ingestion path are implemented. Retrieval, chunking, durable worker queues, OCR, and answer generation are not implemented yet.
+> **Project status:** Early implementation. The backend includes tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval primitives, an optional OpenAI-compatible embedding adapter, and an authenticated lexical/hybrid search endpoint. Durable queues, OCR, reranking, grounded answer generation, frontend, and production security hardening remain outstanding.
 
 ## Current implementation
 - FastAPI application and versioned API router.
 - SQLAlchemy 2 async persistence layer.
 - Initial PostgreSQL schema for tenants, users, memberships, collections, documents, document versions, and ingestion jobs.
-- Alembic migrations `0001_initial` and `0002_ingestion_jobs`.
+- Alembic migrations for identity, ingestion jobs, and pgvector-backed chunks.
 - Email/password registration and login with Argon2 password hashing and signed JWT access tokens.
 - Tenant membership is revalidated on authenticated requests.
 - Tenant-scoped collection create/list endpoints.
 - Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type checks and SHA-256 duplicate detection.
 - Local persistent file storage, document versions, and ingestion job status.
-- Background text extraction for PDF, DOCX, TXT, and Markdown.
+- Background text extraction for PDF, DOCX, TXT, and Markdown, preserving page/section provenance.
+- Configurable chunking and optional embedding generation during ingestion.
+- pgvector cosine search, PostgreSQL full-text search, and Reciprocal Rank Fusion.
+- Authenticated `POST /api/v1/search` with tenant-scoped collection validation.
+- OpenAI-compatible embedding adapter usable with local or hosted inference endpoints.
 - Docker Compose development environment.
 - Pytest checks for health, request validation, and identity-context validation.
 - GitHub Actions backend test workflow.
@@ -28,7 +32,7 @@ Requirements: Docker Compose and Python 3.11+ for local test execution.
 docker compose up --build
 ```
 
-The API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`.
+The API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`. PostgreSQL uses the pgvector-enabled image. To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, a local OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If these settings are omitted, lexical search remains available.
 
 Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints. Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
 
@@ -48,7 +52,7 @@ EnterpriseRAG aims to provide a controlled knowledge interface where users can a
 | Area | Capability |
 |---|---|
 | Document intelligence | PDF, DOCX, TXT, Markdown and spreadsheet ingestion; extraction metadata; page/section provenance |
-| Retrieval | Vector search, lexical search, hybrid fusion, metadata filtering |
+| Retrieval | Vector search, lexical search, hybrid fusion, tenant-scoped collection filtering |
 | Ranking | Configurable reranking pipeline |
 | Answering | Evidence-constrained generation, abstention, citation validation |
 | Enterprise controls | Tenant isolation, RBAC, collection permissions, audit events |
@@ -69,7 +73,7 @@ The system is organized around replaceable API/application, document pipeline, r
 
 ## Technology baseline
 - Python, FastAPI, SQLAlchemy, Alembic.
-- PostgreSQL; pgvector will be introduced with retrieval.
+- PostgreSQL with pgvector and full-text search.
 - Docker Compose for reproducible local infrastructure.
 - Pytest for backend testing; Playwright is planned for browser tests.
 - Provider-neutral parser, embedding, reranking, and generation adapters.
@@ -80,8 +84,8 @@ The system is organized around replaceable API/application, document pipeline, r
 | 00 — Product discovery and requirements | In progress |
 | 01 — Architecture and technical decisions | In progress |
 | 02 — Repository foundation | In progress |
-| 03 — Document intelligence | Not started |
-| 04 — Retrieval engine | Not started |
+| 03 — Document intelligence | In progress |
+| 04 — Retrieval engine | In progress |
 | 05 — Reranking and grounded generation | Not started |
 | 06 — Enterprise security and governance | Not started |
 | 07 — Frontend | Not started |
