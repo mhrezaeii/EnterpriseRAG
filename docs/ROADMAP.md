@@ -31,26 +31,29 @@ Status is updated only when the phase exit criteria are met.
 **Exit criteria:** architecture diagrams, domain model, API contracts, security model, and accepted ADRs.
 
 ## Phase 02 — Repository foundation
-**Status: Not started**
+**Status: In progress**
 
-- [ ] Backend package and configuration.
+- [x] Backend package and configuration.
 - [ ] Frontend application foundation.
-- [ ] Database migrations.
-- [ ] Docker Compose services and health checks.
-- [ ] CI workflow, linting, formatting, and test gates.
+- [x] Database migrations (initial schema and ingestion jobs).
+- [x] Docker Compose services and database health check.
+- [x] CI workflow and backend test gate.
+- [ ] Linting, formatting, and coverage gates.
 - [ ] Structured logging and correlation IDs.
 - [ ] Local setup verified from a clean checkout.
 
 ## Phase 03 — Document intelligence
-**Status: Not started**
+**Status: In progress — initial ingestion path implemented**
 
-- [ ] Upload and file validation.
-- [ ] Object storage adapter.
-- [ ] Parser interface and initial parser implementation.
+- [x] Upload and file validation (PDF, DOCX, TXT, Markdown; 10 MiB limit).
+- [ ] Object storage adapter (current storage is a local persistent volume).
+- [x] Initial parser implementation for PDF, DOCX, TXT, and Markdown.
 - [ ] Normalized document representation.
 - [ ] Chunking with provenance.
-- [ ] Ingestion job state machine and retries.
-- [ ] Document versioning and deletion behavior.
+- [x] Ingestion job status tracking (FastAPI background tasks; not yet durable across process restarts).
+- [ ] Retry policy and worker queue.
+- [x] Initial document version record and SHA-256 duplicate detection.
+- [ ] Document deletion and retention behavior.
 
 ## Phase 04 — Retrieval engine
 **Status: Not started**
@@ -75,7 +78,7 @@ Status is updated only when the phase exit criteria are met.
 ## Phase 06 — Enterprise security and governance
 **Status: Not started**
 
-- [ ] Authentication.
+- [x] Initial email/password authentication and JWT access tokens.\n- [ ] Password reset, refresh/revocation, and account lifecycle.
 - [ ] Tenant and collection authorization.
 - [ ] Role and membership management.
 - [ ] Cross-tenant isolation tests.
