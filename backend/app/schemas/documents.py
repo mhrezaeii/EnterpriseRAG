@@ -20,3 +20,8 @@ class IngestionJobRead(BaseModel):
     error_message: str | None
     created_at: datetime
     finished_at: datetime | None
+
+
+class DocumentUploadResponse(BaseModel):
+    document: DocumentRead
+    job: IngestionJobRead
