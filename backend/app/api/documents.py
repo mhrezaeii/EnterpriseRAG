@@ -35,7 +35,7 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
             document.status = "processing"
             await session.commit()
             segments = extract_segments(file_path, extension)
-            extracted = "\\n".join(segment.text for segment in segments).strip()
+            extracted = "\n".join(segment.text for segment in segments).strip()
             if not extracted:
                 raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
             version.extracted_text = extracted
