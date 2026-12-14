@@ -14,7 +14,7 @@ from app.db.session import SessionFactory, get_session
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
 from app.services.chunking import chunk_segments
-from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_segments
+from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, parse_document
 from app.services.embedding_factory import get_embedding_provider
 from app.services.embeddings import validate_embedding
 
@@ -36,11 +36,13 @@ async def process_ingestion(
             job.status = "processing"
             document.status = "processing"
             await session.commit()
-            segments = extract_segments(file_path, extension)
+            normalized = parse_document(file_path, extension, title=document.title)
+            segments = normalized.to_text_segments()
             extracted = "\n".join(segment.text for segment in segments).strip()
             if not extracted:
                 raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
             version.extracted_text = extracted
+            version.normalized_content = normalized.to_dict()
             chunks = chunk_segments(segments, chunk_size=1000, overlap=150)
             provider = get_embedding_provider()
             embeddings = await provider.embed_documents([chunk.text for chunk in chunks]) if provider else []

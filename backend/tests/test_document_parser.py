@@ -4,7 +4,7 @@ from docx import Document
 from openpyxl import Workbook
 
 
-from app.services.document_parser import extract_segments, extract_text
+from app.services.document_parser import extract_segments, extract_text, parse_document
 
 
 def test_text_parser_reads_utf8_text(tmp_path: Path) -> None:
@@ -149,3 +149,57 @@ def test_empty_xlsx_workbook_returns_no_segments(tmp_path: Path) -> None:
     workbook.close()
 
     assert extract_segments(source, ".xlsx") == []
+
+
+
+def test_normalized_xlsx_representation_retains_structured_table_provenance(tmp_path: Path) -> None:
+    source = tmp_path / "ledger.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Ledger"
+    sheet.append(["Account", "Balance"])
+    sheet.append(["A-100", 125.5])
+    workbook.save(source)
+    workbook.close()
+
+    normalized = parse_document(source, ".xlsx", title="ledger")
+
+    assert normalized.source_format == ".xlsx"
+    assert normalized.title == "ledger"
+    assert len(normalized.blocks) == 1
+    block = normalized.blocks[0]
+    assert block.block_type == "table"
+    assert block.worksheet == "Ledger"
+    assert block.section == "Sheet: Ledger"
+    assert block.row_start == 1
+    assert block.row_end == 2
+    assert block.table_headers == ("Account", "Balance")
+    assert block.table_rows == (("A-100", "125.5"),)
+    assert "Row 2: Account: A-100 | Balance: 125.5" in block.text
+    assert normalized.to_dict()["blocks"][0]["worksheet"] == "Ledger"
+
+
+def test_normalized_docx_representation_classifies_headings_and_paragraphs(tmp_path: Path) -> None:
+    source = tmp_path / "policy.docx"
+    document = Document()
+    document.add_heading("Retention", level=1)
+    document.add_paragraph("Keep records.")
+    document.save(source)
+
+    normalized = parse_document(source, ".docx")
+
+    assert [block.block_type for block in normalized.blocks] == ["heading", "paragraph"]
+    assert [block.section for block in normalized.blocks] == ["Retention", "Retention"]
+    assert normalized.blocks[1].source_start == len("Retention") + 1
+
+
+def test_normalized_text_representation_preserves_original_content(tmp_path: Path) -> None:
+    source = tmp_path / "guide.md"
+    content = "# Security\n\nUse MFA."
+    source.write_text(content, encoding="utf-8")
+
+    normalized = parse_document(source, ".md")
+
+    assert normalized.blocks[0].block_type == "markdown"
+    assert normalized.blocks[0].text == content
+    assert normalized.to_text_segments()[0].text == content
