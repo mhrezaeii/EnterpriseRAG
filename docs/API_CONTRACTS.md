@@ -88,7 +88,21 @@ Response data:
 ### List collections
 `GET /collections?limit=50&cursor=...`
 
-Returns only collections visible to the authenticated principal.
+Returns only collections visible to the authenticated principal. Organization owners/admins see all tenant collections; members see only collections with an explicit read or write grant.
+
+### Manage collection access
+
+Only organization owners/admins may manage collection grants.
+
+- `GET /collections/{collection_id}/access` — list grants.
+- `POST /collections/{collection_id}/access` — create or update a grant.
+
+Request:
+```json
+{ "user_id": "uuid", "permission": "read" }
+```
+
+Permission is `read` or `write`. A write grant also permits reading. `DELETE /collections/{collection_id}/access/{user_id}` revokes access. The target user must already be an active member of the same tenant.
 
 ### Upload document
 `POST /documents` — multipart/form-data
@@ -134,7 +148,7 @@ Retrieval exclusion must take effect before asynchronous physical cleanup.
 ### Search
 `POST /search`
 
-Requires a bearer token. Search is scoped to the authenticated tenant and the supplied collections.
+Requires a bearer token. Search is scoped to the authenticated tenant and only collections the caller is authorized to read. A cross-tenant or unauthorized collection is concealed with a 404 response.
 
 Request:
 ```json
@@ -164,7 +178,7 @@ Response:
 }
 ```
 
-When no embedding provider is configured, the endpoint returns `mode: "lexical"`. With a configured compatible provider and indexed vectors, it returns `mode: "hybrid"`. Scores are retrieval diagnostics, not calibrated probabilities. A collection outside the caller's tenant is concealed with a 404 response.
+When no embedding provider is configured, the endpoint returns `mode: "lexical"`. With a configured compatible provider and indexed vectors, it returns `mode: "hybrid"`. Scores are retrieval diagnostics, not calibrated probabilities. A collection outside the caller's access scope is concealed with a 404 response.
 
 ### Ask question
 `POST /answers`
