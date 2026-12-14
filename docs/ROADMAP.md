@@ -61,7 +61,9 @@ Status is updated only when the phase exit criteria are met.
 - [x] Provider-neutral embedding interface and dimension validation.
 - [x] Vector persistence schema (pgvector, 384 dimensions) and vector search primitive.
 - [x] PostgreSQL full-text index and lexical search primitive.
-- [ ] Concrete embedding provider adapter and ingestion-time embedding generation.
+- [x] OpenAI-compatible embedding adapter with configurable local/hosted endpoint.
+- [x] Optional ingestion-time embedding generation and persistence.
+- [x] Authenticated lexical/hybrid Search API with tenant-scoped collection validation.
 - [ ] Metadata and permission filters beyond tenant/collection scope.
 - [x] Reciprocal Rank Fusion implementation.
 - [ ] Search API and retrieval diagnostics.
