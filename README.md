@@ -98,7 +98,7 @@ The system is organized around replaceable API/application, document pipeline, r
 | 03 — Document intelligence | In progress |
 | 04 — Retrieval engine | In progress |
 | 05 — Reranking and grounded generation | Not started |
-| 06 — Enterprise security and governance | Not started |
+| 06 — Enterprise security and governance | In progress — initial tenant/collection authorization implemented; membership lifecycle and audit controls pending |
 | 07 — Frontend | Foundation started (Phase 02 web shell only) |
 | 08 — Evaluation and testing | Not started |
 | 09 — Production readiness and release | Not started |
