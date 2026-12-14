@@ -1,4 +1,5 @@
 from functools import lru_cache
+from typing import Literal
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -18,7 +19,7 @@ class Settings(BaseSettings):
     embedding_base_url: str | None = None
     embedding_model: str | None = None
     embedding_api_key: str | None = None
-    embedding_dimensions: int = 384
+    embedding_dimensions: Literal[384] = 384
     embedding_timeout_seconds: float = 30.0
 
 
