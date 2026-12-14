@@ -49,4 +49,4 @@ def extract_segments(path: Path, extension: str) -> list[TextSegment]:
 
 
 def extract_text(path: Path, extension: str) -> str:
-    return "\\n".join(segment.text for segment in extract_segments(path, extension)).strip()
+    return "\n".join(segment.text for segment in extract_segments(path, extension)).strip()
