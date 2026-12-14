@@ -1,4 +1,4 @@
-import asyncio\n\nimport pytest
+import pytest
 from fastapi import HTTPException
 
 from app.api.dependencies import get_tenant_context
