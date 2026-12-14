@@ -31,5 +31,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -e ".[dev]"
+      - name: Validate migration chain (offline SQL generation)
+        run: alembic upgrade head --sql > /tmp/enterprise-rag-migrations.sql
       - name: Run tests
         run: pytest -q
