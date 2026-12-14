@@ -66,8 +66,10 @@ def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
                 for column_number, value in enumerate(values, start=1):
                     if not value:
                         continue
-                    header = headers[column_number - 1] if column_number <= len(headers) else (
-                        f"Column {get_column_letter(column_number)}"
+                    header = (
+                        headers[column_number - 1]
+                        if column_number <= len(headers)
+                        else f"Column {get_column_letter(column_number)}"
                     )
                     fields.append(f"{header}: {value}")
                 if fields:

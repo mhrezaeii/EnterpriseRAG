@@ -151,7 +151,6 @@ def test_empty_xlsx_workbook_returns_no_segments(tmp_path: Path) -> None:
     assert extract_segments(source, ".xlsx") == []
 
 
-
 def test_normalized_xlsx_representation_retains_structured_table_provenance(tmp_path: Path) -> None:
     source = tmp_path / "ledger.xlsx"
     workbook = Workbook()
