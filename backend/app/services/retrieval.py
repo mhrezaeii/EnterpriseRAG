@@ -1,8 +1,7 @@
 from dataclasses import dataclass
-from typing import Any
 import uuid
 
-from sqlalchemy import func, select, text
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.knowledge import Chunk
@@ -22,6 +21,8 @@ class RetrievedChunk:
 async def vector_search(session: AsyncSession, *, tenant_id: uuid.UUID, collection_ids: list[uuid.UUID], query_vector: list[float], limit: int = 20) -> list[RetrievedChunk]:
     if not collection_ids or limit <= 0:
         return []
+    if len(query_vector) != 384:
+        raise ValueError(f\"Expected 384 embedding dimensions, got {len(query_vector)}\")
     distance = Chunk.embedding.cosine_distance(query_vector)
     rows = (await session.execute(
         select(Chunk, distance.label("distance"))
