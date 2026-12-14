@@ -2,8 +2,9 @@ from dataclasses import dataclass
 from typing import Annotated
 import uuid
 
+import jwt
 from fastapi import Depends, HTTPException, status
-from fastapi.security import OAuth2PasswordBearer
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -11,7 +12,7 @@ from app.core.security import decode_access_token
 from app.db.session import get_session
 from app.models.identity import Membership
 
-oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
+bearer_scheme = HTTPBearer(auto_error=False)
 
 
 @dataclass(frozen=True)
@@ -21,17 +22,16 @@ class TenantContext:
 
 
 async def get_tenant_context(
-    token: Annotated[str, Depends(oauth2_scheme)],
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> TenantContext:
+    if credentials is None or credentials.scheme.lower() != "bearer":
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Bearer token required")
     try:
-        claims = decode_access_token(token)
+        claims = decode_access_token(credentials.credentials)
         user_id = uuid.UUID(claims["sub"])
         tenant_id = uuid.UUID(claims["tid"])
-    except (ValueError, KeyError, TypeError) as exc:
-        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid access token") from exc
-    except Exception as exc:
-        # JWT library errors are intentionally normalized to avoid leaking token validation details.
+    except (jwt.InvalidTokenError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token") from exc
 
     membership = await session.scalar(
