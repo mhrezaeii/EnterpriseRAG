@@ -10,7 +10,7 @@ from app.db.base import Base
 
 class Collection(Base):
     __tablename__ = "collections"
-    __table_args__ = (UniqueConstraint("tenant_id", "slug", name="uq_collection_tenant_slug"),)
+    __table_args__ = (UniqueConstraint("tenant_id", "slug", name="uq_collection_tenant_slug"),\n        UniqueConstraint("tenant_id", "id", name="uq_collection_tenant_id"),)
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
