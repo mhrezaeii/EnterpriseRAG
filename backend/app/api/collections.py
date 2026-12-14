@@ -7,7 +7,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import (
     TenantContext,
-    accessible_collection_ids,
     get_tenant_context,
     require_roles,
 )
