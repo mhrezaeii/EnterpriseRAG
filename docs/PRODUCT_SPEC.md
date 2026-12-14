@@ -1,6 +1,6 @@
 # EnterpriseRAG — Product Specification
 
-**Status:** Draft for implementation baseline  
+**Status:** Approved and frozen for v0.1 implementation baseline  
 **Version:** 0.1  
 **Scope:** Initial standalone release
 
@@ -145,7 +145,22 @@ Use a synthetic supplier-contract and company-policy corpus. Demonstrate:
 7. A user with restricted collection access who cannot retrieve another collection's content.
 8. Replacing and deleting a document and verifying index behavior.
 
-## 9. Acceptance gates
+## 9. Portfolio completion requirements
+
+The standalone public portfolio project is not complete until it also demonstrates every capability named in the governing portfolio roadmap:
+
+- PDF, DOCX, and XLSX ingestion (including table-aware spreadsheet extraction).
+- Vector and hybrid retrieval.
+- Configurable reranking.
+- Contextual retrieval that preserves document and section context.
+- Source citations that resolve to immutable document versions and exact chunks/source locations.
+- Multi-tenant knowledge bases with tenant and collection authorization.
+- Document versioning and safe supersession/deletion.
+- Reproducible retrieval evaluation with published measured results.
+
+These are final project acceptance requirements even where a capability is sequenced after the first v0.1 usable milestone. They must be implemented and tested; documentation alone is not evidence of completion.
+
+## 10. Acceptance gates
 
 The first usable release is not accepted until:
 - P0 functional requirements have implementation and automated tests.
@@ -157,10 +172,10 @@ The first usable release is not accepted until:
 - The demo can run from documented local setup instructions.
 - Evaluation reports include dataset version, configuration, and measured results.
 
-## 10. Explicit assumptions and open questions
+## 11. Explicit assumptions and deferred implementation decisions
 
 - Initial deployment is single-instance Docker Compose; production orchestration is outside the first milestone.
-- Initial document languages and embedding model selection will be confirmed during implementation experiments.
+- Initial document languages and embedding model selection will be selected through documented implementation experiments; this does not block the product-scope freeze.
 - OCR is not a P0 requirement unless the chosen demo corpus requires scanned PDFs.
 - Physical deletion and backup retention semantics must be documented before production claims.
 - Performance targets will be set after baseline measurements on a defined corpus and hardware profile.
