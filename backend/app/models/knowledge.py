@@ -10,7 +10,10 @@ from app.db.base import Base
 
 class Collection(Base):
     __tablename__ = "collections"
-    __table_args__ = (UniqueConstraint("tenant_id", "slug", name="uq_collection_tenant_slug"),\n        UniqueConstraint("tenant_id", "id", name="uq_collection_tenant_id"),)
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "slug", name="uq_collection_tenant_slug"),
+        UniqueConstraint("tenant_id", "id", name="uq_collection_tenant_id"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False, index=True)
@@ -24,7 +27,12 @@ class Document(Base):
     __tablename__ = "documents"
     __table_args__ = (
         UniqueConstraint("tenant_id", "id", name="uq_document_tenant_id"),
-        ForeignKeyConstraint(["tenant_id", "collection_id"], ["collections.tenant_id", "collections.id"], ondelete="CASCADE", name="fk_document_tenant_collection"),
+        ForeignKeyConstraint(
+            ["tenant_id", "collection_id"],
+            ["collections.tenant_id", "collections.id"],
+            ondelete="CASCADE",
+            name="fk_document_tenant_collection",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -39,7 +47,12 @@ class DocumentVersion(Base):
     __tablename__ = "document_versions"
     __table_args__ = (
         UniqueConstraint("tenant_id", "document_id", "version_number", name="uq_document_version_number"),
-        ForeignKeyConstraint(["tenant_id", "document_id"], ["documents.tenant_id", "documents.id"], ondelete="CASCADE", name="fk_version_tenant_document"),
+        ForeignKeyConstraint(
+            ["tenant_id", "document_id"],
+            ["documents.tenant_id", "documents.id"],
+            ondelete="CASCADE",
+            name="fk_version_tenant_document",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
