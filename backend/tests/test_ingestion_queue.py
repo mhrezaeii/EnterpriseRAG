@@ -1,3 +1,4 @@
+import asyncio
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
@@ -196,3 +197,61 @@ async def test_renew_job_lease_rejects_non_positive_duration() -> None:
 
     with pytest.raises(ValueError, match="lease_seconds"):
         await renew_job_lease(Session(), uuid.uuid4(), "worker-1", 0)
+
+
+
+@pytest.mark.asyncio
+async def test_worker_heartbeat_renews_lease_until_stopped(monkeypatch) -> None:
+    from app.services import ingestion_worker
+
+    stop_event = asyncio.Event()
+    lease_lost = asyncio.Event()
+    calls = []
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *args):
+            return None
+
+    async def renew(session, job_id, worker_id, lease_seconds):
+        calls.append((job_id, worker_id, lease_seconds))
+        stop_event.set()
+        return True
+
+    monkeypatch.setattr(ingestion_worker.settings, "ingestion_lease_seconds", 1)
+    monkeypatch.setattr(ingestion_worker, "SessionFactory", SessionContext)
+    monkeypatch.setattr(ingestion_worker, "renew_job_lease", renew)
+
+    await ingestion_worker.maintain_job_lease(str(uuid.uuid4()), stop_event, lease_lost)
+
+    assert len(calls) == 1
+    assert calls[0][2] == 1
+    assert not lease_lost.is_set()
+
+
+@pytest.mark.asyncio
+async def test_worker_heartbeat_stops_when_lease_ownership_is_lost(monkeypatch) -> None:
+    from app.services import ingestion_worker
+
+    stop_event = asyncio.Event()
+    lease_lost = asyncio.Event()
+
+    class SessionContext:
+        async def __aenter__(self):
+            return object()
+
+        async def __aexit__(self, *args):
+            return None
+
+    async def renew(session, job_id, worker_id, lease_seconds):
+        return False
+
+    monkeypatch.setattr(ingestion_worker.settings, "ingestion_lease_seconds", 1)
+    monkeypatch.setattr(ingestion_worker, "SessionFactory", SessionContext)
+    monkeypatch.setattr(ingestion_worker, "renew_job_lease", renew)
+
+    await ingestion_worker.maintain_job_lease(str(uuid.uuid4()), stop_event, lease_lost)
+
+    assert lease_lost.is_set()
