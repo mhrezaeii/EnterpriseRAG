@@ -199,7 +199,6 @@ async def test_renew_job_lease_rejects_non_positive_duration() -> None:
         await renew_job_lease(Session(), uuid.uuid4(), "worker-1", 0)
 
 
-
 @pytest.mark.asyncio
 async def test_worker_heartbeat_renews_lease_until_stopped(monkeypatch) -> None:
     from app.services import ingestion_worker
