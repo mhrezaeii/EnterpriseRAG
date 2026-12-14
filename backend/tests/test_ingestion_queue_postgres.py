@@ -4,10 +4,16 @@ import uuid
 import pytest
 from sqlalchemy import select, text
 
-from app.db.session import SessionFactory
+from app.db.session import SessionFactory, engine
 from app.models.identity import Tenant
 from app.models.knowledge import Collection, Document, IngestionJob
 from app.services.ingestion_queue import claim_next_job, release_job_after_failure, renew_job_lease
+
+
+@pytest.fixture(autouse=True)
+async def dispose_database_pool_between_event_loops():
+    yield
+    await engine.dispose()
 
 
 async def seed_jobs(count: int) -> tuple[uuid.UUID, list[uuid.UUID]]:
