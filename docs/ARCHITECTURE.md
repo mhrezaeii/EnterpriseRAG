@@ -1,6 +1,6 @@
 # EnterpriseRAG — Architecture
 
-**Status:** Initial architecture baseline; subject to ADR review  
+**Status:** Approved v0.1 architecture baseline  
 **Version:** 0.1
 
 ## 1. Architectural goals
@@ -106,7 +106,7 @@ Local development uses Docker Compose:
 - `object-storage`: S3-compatible file and artifact storage.
 - `web`: TypeScript web application (introduced in the frontend phase).
 
-The first implementation should minimize mandatory infrastructure. Redis and object storage are isolated behind interfaces so local tests can substitute in-memory or filesystem implementations where appropriate.
+The first implementation should minimize mandatory infrastructure. Redis and object storage are isolated behind interfaces so local tests can substitute in-memory or filesystem implementations where appropriate. Provider/model selection and production scaling remain evidence-driven implementation decisions; they do not change the approved logical boundaries.
 
 ## 5. Data ownership and tenancy
 
