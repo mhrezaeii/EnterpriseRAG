@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 request_id_var: ContextVar[str] = ContextVar("request_id", default="-")
+STRUCTURED_FIELDS = ("method", "path", "status_code", "duration_ms")
 
 
 class JsonLogFormatter(logging.Formatter):
@@ -16,6 +17,9 @@ class JsonLogFormatter(logging.Formatter):
             "message": record.getMessage(),
             "request_id": request_id_var.get(),
         }
+        for field in STRUCTURED_FIELDS:
+            if hasattr(record, field):
+                payload[field] = getattr(record, field)
         if record.exc_info:
             payload["exception"] = self.formatException(record.exc_info)
         return json.dumps(payload, ensure_ascii=False)
