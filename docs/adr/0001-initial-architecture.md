@@ -1,6 +1,6 @@
 # ADR-0001: Initial Architecture and Technology Baseline
 
-- **Status:** Accepted provisionally
+- **Status:** Accepted
 - **Date:** 2026-12-14
 - **Decision owners:** Project maintainers
 - **Scope:** First independently runnable EnterpriseRAG release
