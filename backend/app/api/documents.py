@@ -14,7 +14,7 @@ from app.db.session import SessionFactory, get_session
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
 from app.services.chunking import TextSegment, chunk_segments
-from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_text
+from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS, extract_segments
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -32,11 +32,12 @@ async def process_ingestion(job_id: uuid.UUID, version_id: uuid.UUID, document_i
             job.status = "processing"
             document.status = "processing"
             await session.commit()
-            extracted = extract_text(file_path, extension)
+            segments = extract_segments(file_path, extension)
+            extracted = "\\n".join(segment.text for segment in segments).strip()
             if not extracted:
                 raise ValueError("No extractable text found; scanned PDFs require OCR, which is not enabled yet")
             version.extracted_text = extracted
-            chunks = chunk_segments([TextSegment(extracted)], chunk_size=1000, overlap=150)
+            chunks = chunk_segments(segments, chunk_size=1000, overlap=150)
             session.add_all([
                 Chunk(
                     tenant_id=document.tenant_id,
