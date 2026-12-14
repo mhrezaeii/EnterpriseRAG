@@ -8,7 +8,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, File, HTTPException, Up
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import TenantContext, get_tenant_context
+from app.api.dependencies import TenantContext, accessible_collection_ids, get_tenant_context, has_collection_permission
 from app.core.config import get_settings
 from app.db.session import SessionFactory, get_session
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
@@ -93,7 +93,7 @@ async def upload_document(
     collection = await session.scalar(
         select(Collection).where(Collection.id == collection_id, Collection.tenant_id == context.tenant_id)
     )
-    if collection is None:
+    if collection is None or not await has_collection_permission(session, context, collection_id, "write"):
         raise HTTPException(status_code=404, detail="Collection not found")
 
     filename = Path(file.filename or "upload").name
@@ -161,8 +161,15 @@ async def upload_document(
 
 @router.get("", response_model=list[DocumentRead])
 async def list_documents(session: SessionDep, context: TenantDep, collection_id: uuid.UUID | None = None):
-    query = select(Document).where(Document.tenant_id == context.tenant_id, Document.status != "deleted")
+    allowed_ids = await accessible_collection_ids(session, context)
+    query = select(Document).where(
+        Document.tenant_id == context.tenant_id,
+        Document.collection_id.in_(allowed_ids),
+        Document.status != "deleted",
+    )
     if collection_id is not None:
+        if collection_id not in allowed_ids:
+            raise HTTPException(status_code=404, detail="Collection not found")
         query = query.where(Document.collection_id == collection_id)
     return list((await session.scalars(query.order_by(Document.created_at.desc()))).all())
 
@@ -170,7 +177,11 @@ async def list_documents(session: SessionDep, context: TenantDep, collection_id:
 @router.get("/jobs/{job_id}", response_model=IngestionJobRead)
 async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: TenantDep):
     job = await session.scalar(
-        select(IngestionJob).where(IngestionJob.id == job_id, IngestionJob.tenant_id == context.tenant_id)
+        select(IngestionJob).join(Document, Document.id == IngestionJob.document_id).where(
+            IngestionJob.id == job_id,
+            IngestionJob.tenant_id == context.tenant_id,
+            Document.collection_id.in_(await accessible_collection_ids(session, context)),
+        )
     )
     if job is None:
         raise HTTPException(status_code=404, detail="Ingestion job not found")
