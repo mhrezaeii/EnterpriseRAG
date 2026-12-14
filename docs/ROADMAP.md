@@ -34,11 +34,11 @@ Status is updated only when the phase exit criteria are met.
 **Status: In progress**
 
 - [x] Backend package and configuration.
-- [ ] Frontend application foundation.
+- [x] Frontend application foundation (Next.js App Router shell; live API integration pending).
 - [x] Database migrations (initial schema and ingestion jobs).
 - [x] Docker Compose services and database health check.
 - [x] CI workflow and backend test gate.
-- [ ] Linting, formatting, and coverage gates.
+- [ ] Linting, formatting, and coverage gates (frontend lint/typecheck/build workflow added; backend quality gates pending).
 - [ ] Structured logging and correlation IDs.
 - [ ] Local setup verified from a clean checkout.
 
