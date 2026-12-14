@@ -137,8 +137,6 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
                 worker_id=WORKER_ID,
             )
 
-
-
 async def maintain_job_lease(
     job_id: str,
     stop_event: asyncio.Event,
@@ -187,9 +185,7 @@ async def run_worker() -> None:
                     continue
                 stop_heartbeat = asyncio.Event()
                 lease_lost = asyncio.Event()
-                heartbeat_task = asyncio.create_task(
-                    maintain_job_lease(job_id, stop_heartbeat, lease_lost)
-                )
+                heartbeat_task = asyncio.create_task(maintain_job_lease(job_id, stop_heartbeat, lease_lost))
                 try:
                     await process_job(job_id, lease_lost)
                 finally:
