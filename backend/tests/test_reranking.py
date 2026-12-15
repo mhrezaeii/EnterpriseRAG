@@ -93,6 +93,9 @@ async def test_cohere_compatible_adapter_rejects_duplicate_indices(monkeypatch) 
             }
 
     class Client:
+        def __init__(self, timeout):
+            self.timeout = timeout
+
         async def __aenter__(self):
             return self
 
