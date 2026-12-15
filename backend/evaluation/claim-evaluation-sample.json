@@ -1,0 +1,27 @@
+{
+  "cases": [
+    {
+      "query_id": "synthetic-q1",
+      "claims": [
+        {
+          "claim_id": "claim-1",
+          "verdict": "supported",
+          "cited_source_ids": [
+            "S1"
+          ],
+          "relevant_source_ids": [
+            "S1"
+          ]
+        },
+        {
+          "claim_id": "claim-2",
+          "verdict": "unsupported",
+          "cited_source_ids": [
+            "S2"
+          ],
+          "relevant_source_ids": []
+        }
+      ]
+    }
+  ]
+}
