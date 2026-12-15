@@ -133,6 +133,9 @@ async def test_release_job_marks_final_attempt_failed() -> None:
         async def get(self, model, item_id):
             return job if model.__name__ == "IngestionJob" else document
 
+        async def execute(self, statement):
+            return SimpleNamespace(rowcount=1)
+
         commit = AsyncMock()
 
     session = Session()
