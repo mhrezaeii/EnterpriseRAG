@@ -40,14 +40,13 @@ def test_claim_evaluation_aggregates_human_verdicts_and_citation_quality() -> No
     assert report["query_count"] == 2
     assert report["claim_count"] == 3
     assert report["averaging"] == "micro"
-    assert report["metrics"] == {
-        "claim_support_rate": pytest.approx(1 / 3),
-        "claim_contradiction_rate": pytest.approx(1 / 3),
-        "claim_unsupported_rate": pytest.approx(1 / 3),
-        "claim_citation_coverage": pytest.approx(2 / 3),
-        "citation_precision": pytest.approx(1 / 3),
-        "citation_recall": pytest.approx(1 / 3),
-    }
+    metrics = report["metrics"]
+    assert metrics["claim_support_rate"] == pytest.approx(1 / 3)
+    assert metrics["claim_contradiction_rate"] == pytest.approx(1 / 3)
+    assert metrics["claim_unsupported_rate"] == pytest.approx(1 / 3)
+    assert metrics["claim_citation_coverage"] == pytest.approx(2 / 3)
+    assert metrics["citation_precision"] == pytest.approx(1 / 3)
+    assert metrics["citation_recall"] == pytest.approx(1 / 3)
 
 
 def test_claim_evaluation_rejects_empty_dataset_and_claims() -> None:
