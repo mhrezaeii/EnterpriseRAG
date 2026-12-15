@@ -17,7 +17,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend and frontend foundations.
 - [x] Database migrations and Docker Compose.
 - [x] CI formatting, lint, migration, test, coverage, and Compose checks.
-- [x] Backend coverage gate (70% minimum; latest confirmed: 72.09%, 91 tests after Phase 04 retrieval filters and diagnostics).
+- [x] Backend coverage gate (70% minimum; latest confirmed: 72.49%, 103 tests after grounded generation and citation validation).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and RustFS S3 integration are implemented; production load testing remains**
@@ -41,8 +41,12 @@ Status is updated only when the phase exit criteria are met.
 - [x] Tenant/collection permission scoping, document/source/section/page filters, ready-document enforcement, and per-stage retrieval diagnostics.
 
 ## Phase 05 — Reranking and grounded generation
-**Status: Not started**
-- [ ] Reranker, evidence assembly, generation adapter, citations, abstention, answer API, and conversation persistence.
+**Status: In progress**
+- [x] Provider-neutral generation contract and OpenAI-compatible Chat Completions adapter.
+- [x] Bounded evidence assembly with source identifiers and prompt-injection isolation for retrieved text.
+- [x] Citation allow-list validation, inline citation validation, malformed-output handling, and abstention.
+- [x] Authenticated answer API reusing tenant/collection authorization and retrieval diagnostics.
+- [ ] Reranker and conversation persistence/history.
 
 ## Phase 06 — Enterprise security and governance
 **Status: In progress**

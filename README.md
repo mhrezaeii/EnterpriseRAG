@@ -4,48 +4,56 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Early implementation. The repository now includes a responsive Next.js workspace shell, tenant-scoped ingestion, provenance-aware chunking, pgvector and PostgreSQL full-text retrieval, configurable embeddings, lexical/hybrid search, organization role gates, and collection-level read/write grants. The frontend is a non-functional foundation preview; API integration, durable queues, OCR, reranking, grounded answer generation, membership lifecycle, audit controls, and production security hardening remain outstanding.
+> **Project status:** Active early implementation. The backend now includes tenant- and collection-scoped retrieval, metadata filters, retrieval diagnostics, a durable PostgreSQL ingestion/deletion queue, Local and S3-compatible storage, retention/orphan reconciliation, and an authenticated grounded-answer API with validated citations and abstention. The frontend remains a foundation preview; conversation history, reranking, OCR, audit administration, full UI integration, and production security/load hardening remain outstanding.
 
 ## Current implementation
-- FastAPI application and versioned API router.
-- SQLAlchemy 2 async persistence layer.
-- Initial PostgreSQL schema for tenants, users, memberships, collections, documents, document versions, and ingestion jobs.
-- Alembic migrations for identity, ingestion jobs, pgvector-backed chunks, and collection grants.
-- Email/password registration and login with Argon2 password hashing and signed JWT access tokens.
-- Tenant membership is revalidated on authenticated requests.
-- Tenant-scoped collection APIs with owner/admin creation and collection-level member grants.
-- Collection read/write authorization applied to document upload, document listing, ingestion-job visibility, and search.
-- Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type checks and SHA-256 duplicate detection.
-- Local persistent file storage, document versions, and ingestion job status.
-- Background text extraction for PDF, DOCX, TXT, and Markdown, preserving page/section provenance.
-- Configurable chunking and optional embedding generation during ingestion.
-- pgvector cosine search, PostgreSQL full-text search, and Reciprocal Rank Fusion.
-- Authenticated `POST /api/v1/search` with tenant and collection permission enforcement.
-- OpenAI-compatible embedding adapter usable with local or hosted inference endpoints.
-- Docker Compose development environment with PostgreSQL, API, and web application.
-- Next.js App Router frontend foundation with responsive workspace dashboard shell (live API integration pending).
-- Pytest checks for health, request validation, identity context, embedding batches, retrieval fusion, and organization role gates.
-- GitHub Actions backend test workflow.
 
-### Ingestion and retrieval limitations
+- FastAPI application with versioned API routing and structured request logging.
+- SQLAlchemy 2 async persistence, PostgreSQL, Alembic migrations, and pgvector.
+- Tenant identity, Argon2 password hashing, signed JWT authentication, membership revalidation, and collection read/write grants.
+- Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type validation and SHA-256 duplicate detection.
+- Provenance-aware extraction and chunking with document versions, page/section metadata, and 384-dimensional embeddings.
+- Durable PostgreSQL ingestion queue with atomic job claiming, worker leases, retries, and crash recovery.
+- Local filesystem and S3-compatible storage adapters.
+- Durable storage-deletion outbox, tombstone deletion, retention policies, and grace-period orphan reconciliation.
+- Lexical PostgreSQL full-text search, pgvector cosine search, and Reciprocal Rank Fusion.
+- Authenticated `POST /api/v1/search` with tenant and collection permission enforcement, document/source/section/page filters, and per-stage retrieval diagnostics.
+- Authenticated `POST /api/v1/answers` with provider-neutral generation, OpenAI-compatible Chat Completions adapter, bounded evidence assembly, citation allow-list validation, and abstention.
+- Docker Compose development environment with PostgreSQL, API, ingestion worker, and web application.
+- Next.js App Router frontend foundation; live search/answer UI integration and conversation history remain pending.
+- GitHub Actions validation for Ruff, PostgreSQL integration, RustFS S3-compatible integration, migrations, Docker Compose, and clean-checkout full-stack startup.
 
-- Files are stored on a local Docker volume; an S3-compatible storage adapter is not implemented.
-- Processing currently uses FastAPI background tasks, not a durable queue. A process restart can interrupt an in-flight job.
+### Ingestion, retrieval, and answering limitations
+
 - Scanned PDFs require OCR, which is not enabled.
-- Embeddings are optional. Without provider configuration, ingestion still stores chunks and search runs in lexical mode.
-- The pgvector schema is fixed at 384 dimensions; the configured embedding model must return exactly 384 values.
-- Search returns retrieved chunks only. Reranking, grounded answer generation, citations, and abstention are not implemented.
+- Embeddings are optional. Without an embedding provider, search runs in lexical mode.
+- The pgvector schema is fixed at 384 dimensions; configured embedding models must return exactly 384 values.
+- Reranking is not implemented; hybrid ranking currently uses Reciprocal Rank Fusion.
+- Grounded answers require a configured generation provider. If evidence exists but no generation provider is configured, the answer endpoint returns `503`; if retrieval finds no evidence, it abstains without calling a model.
+- Conversation persistence/history, audit-event administration, and frontend integration are not implemented yet.
+- Production-scale load testing, deployment hardening, backup/restore validation, and security review remain outstanding.
 
 ## Run locally
-Requirements: Docker Compose v2 and Python 3.11+ for local test execution. The API exposes `/health/live` for process liveness and `/health/ready` for database-backed readiness. Every API response includes an `X-Request-ID`; a safe caller-provided value is preserved, otherwise a UUID is generated. Backend request logs are emitted as structured JSON.
+Requirements: Docker Compose v2 and Python 3.11+ for local test execution. The API exposes `/health/live` for process liveness and `/health/ready` for database-backed readiness. Every API response includes an `X-Request-ID`; backend request logs are emitted as structured JSON.
 
 ```bash
 docker compose up --build
 ```
 
-The web workspace is available at `http://localhost:3000`; the API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`. PostgreSQL uses the pgvector-enabled image. To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, a local OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If these settings are omitted, lexical search remains available.
+The web workspace is available at `http://localhost:3000`; the API is available at `http://localhost:8000`; OpenAPI docs at `http://localhost:8000/docs`. PostgreSQL uses the pgvector-enabled image.
 
-Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints. Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
+To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, an OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If omitted, lexical search remains available.
+
+To enable grounded answers, configure `GENERATION_BASE_URL`, `GENERATION_MODEL`, and optionally `GENERATION_API_KEY`. The base URL is the API prefix ending before `/chat/completions`. Optional controls are `GENERATION_TIMEOUT_SECONDS` (default 60) and `GENERATION_MAX_OUTPUT_TOKENS` (default 1200). The generation provider is not called when retrieval returns no evidence.
+
+Storage defaults to local filesystem. To use an S3-compatible service, set `STORAGE_BACKEND=s3`, `STORAGE_S3_BUCKET`, and the corresponding endpoint/region/access/secret settings. Retention remains disabled unless `DOCUMENT_RETENTION_DAYS` is explicitly set; orphan deletion is report-only unless `STORAGE_ORPHAN_CLEANUP_ENABLED=true`.
+
+Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints.
+
+- `POST /api/v1/search`: retrieve authorized chunks. Optional `filters` support `document_ids`, `source_filenames`, `sections`, `page_from`, and `page_to`.
+- `POST /api/v1/answers`: use the same request shape to generate an evidence-grounded answer. The response includes `abstained`, validated `citations`, and retrieval diagnostics.
+
+Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
 
 Run backend tests:
 ```bash
