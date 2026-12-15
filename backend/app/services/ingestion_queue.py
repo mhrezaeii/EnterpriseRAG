@@ -81,7 +81,6 @@ async def claim_next_job(session: AsyncSession, worker_id: str, lease_seconds: i
 
 
 
-
 async def release_job_after_failure(
     session: AsyncSession,
     job_id,
