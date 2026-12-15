@@ -4,15 +4,16 @@ from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
-from sqlalchemy import select
+from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.dependencies import TenantContext, accessible_collection_ids, get_tenant_context, has_collection_permission
 from app.core.config import get_settings
 from app.db.session import get_session
-from app.models.knowledge import Collection, Document, DocumentVersion, IngestionJob
+from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
+from app.models.storage import StorageDeletion
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
-from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
+from app.services.storage import get_storage_adapter
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -34,8 +35,11 @@ async def upload_document(
 
     filename = Path(file.filename or "upload").name
     extension = Path(filename).suffix.lower()
-    if extension not in SUPPORTED_EXTENSIONS:
+    if extension not in {".pdf", ".docx", ".xlsx", ".txt", ".md", ".markdown"}:
         raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown")
+    from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
+    if extension not in SUPPORTED_EXTENSIONS:
+        raise HTTPException(status_code=415, detail="Unsupported file extension")
     content_type = (file.content_type or "").lower()
     if content_type not in CONTENT_TYPES[extension]:
         raise HTTPException(status_code=415, detail="File extension and content type do not match")
@@ -66,40 +70,27 @@ async def upload_document(
         raise HTTPException(status_code=409, detail="This file already exists in the collection")
 
     document_id, version_id, job_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    storage_root = Path(settings.storage_path).resolve()
-    tenant_dir = storage_root / str(context.tenant_id)
-    tenant_dir.mkdir(parents=True, exist_ok=True)
-    file_path = tenant_dir / f"{version_id}{extension}"
-    file_path.write_bytes(content)
+    storage_key = f"{context.tenant_id}/{version_id}{extension}"
+    storage = get_storage_adapter()
+    await __import__("asyncio").to_thread(storage.put_bytes, storage_key, content)
     try:
         document = Document(
-            id=document_id,
-            tenant_id=context.tenant_id,
-            collection_id=collection_id,
-            title=Path(filename).stem[:255],
-            status="queued",
+            id=document_id, tenant_id=context.tenant_id, collection_id=collection_id,
+            title=Path(filename).stem[:255], status="queued",
         )
         version = DocumentVersion(
-            id=version_id,
-            tenant_id=context.tenant_id,
-            document_id=document_id,
-            version_number=1,
-            source_filename=filename[:255],
-            content_sha256=digest,
-            storage_key=str(file_path.relative_to(storage_root)),
+            id=version_id, tenant_id=context.tenant_id, document_id=document_id, version_number=1,
+            source_filename=filename[:255], content_sha256=digest, storage_key=storage_key,
         )
         job = IngestionJob(
-            id=job_id,
-            tenant_id=context.tenant_id,
-            document_id=document_id,
-            status="queued",
+            id=job_id, tenant_id=context.tenant_id, document_id=document_id, status="queued",
             max_attempts=settings.ingestion_max_attempts,
         )
         session.add_all([document, version, job])
         await session.commit()
     except Exception:
         await session.rollback()
-        file_path.unlink(missing_ok=True)
+        await __import__("asyncio").to_thread(storage.delete, storage_key)
         raise
 
     await session.refresh(document)
@@ -131,8 +122,43 @@ async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: Ten
             IngestionJob.id == job_id,
             IngestionJob.tenant_id == context.tenant_id,
             Document.collection_id.in_(await accessible_collection_ids(session, context)),
+            Document.status != "deleted",
         )
     )
     if job is None:
         raise HTTPException(status_code=404, detail="Ingestion job not found")
     return job
+
+
+@router.delete("/{document_id}", status_code=status.HTTP_202_ACCEPTED)
+async def delete_document(document_id: uuid.UUID, session: SessionDep, context: TenantDep):
+    document = await session.scalar(
+        select(Document).where(Document.id == document_id, Document.tenant_id == context.tenant_id)
+    )
+    if document is None or document.status == "deleted":
+        raise HTTPException(status_code=404, detail="Document not found")
+    if not await has_collection_permission(session, context, document.collection_id, "write"):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    versions = list((await session.scalars(
+        select(DocumentVersion).where(
+            DocumentVersion.document_id == document.id,
+            DocumentVersion.tenant_id == context.tenant_id,
+        )
+    )).all())
+    for version in versions:
+        session.add(StorageDeletion(
+            tenant_id=context.tenant_id,
+            document_id=document.id,
+            storage_key=version.storage_key,
+        ))
+    document.status = "deleted"
+    await session.execute(
+        update(IngestionJob)
+        .where(IngestionJob.document_id == document.id, IngestionJob.tenant_id == context.tenant_id)
+        .values(status="failed", error_message="Document deleted", finished_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc), locked_by=None, locked_until=None)
+    )
+    await session.execute(delete(Chunk).where(Chunk.document_id == document.id, Chunk.tenant_id == context.tenant_id))
+    await session.execute(delete(DocumentVersion).where(DocumentVersion.document_id == document.id, DocumentVersion.tenant_id == context.tenant_id))
+    await session.commit()
+    return {"status": "deletion_queued", "document_id": str(document.id), "storage_objects": len(versions)}

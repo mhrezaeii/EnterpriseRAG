@@ -1,5 +1,6 @@
 from functools import lru_cache
 from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -15,6 +16,12 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     storage_path: str = "/data/documents"
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_s3_bucket: str = ""
+    storage_s3_endpoint_url: str | None = None
+    storage_s3_region: str = "us-east-1"
+    storage_s3_access_key: str | None = None
+    storage_s3_secret_key: str | None = None
     max_upload_bytes: int = 10 * 1024 * 1024
     embedding_base_url: str | None = None
     embedding_model: str | None = None
@@ -25,6 +32,7 @@ class Settings(BaseSettings):
     ingestion_lease_seconds: int = 900
     ingestion_retry_base_seconds: int = 5
     ingestion_max_attempts: int = 5
+    storage_deletion_retry_seconds: int = 30
 
 
 @lru_cache

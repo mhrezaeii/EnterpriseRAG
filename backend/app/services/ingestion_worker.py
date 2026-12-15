@@ -2,24 +2,22 @@ import asyncio
 import logging
 import socket
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from sqlalchemy import delete, select, text
 
 from app.core.config import get_settings
 from app.db.session import SessionFactory, engine
 from app.models.knowledge import Chunk, Document, DocumentVersion, IngestionJob
+from app.models.storage import StorageDeletion
 from app.services.chunking import chunk_segments
 from app.services.document_parser import parse_document
 from app.services.embedding_factory import get_embedding_provider
 from app.services.embeddings import validate_embedding
-from app.services.ingestion_queue import (
-    claim_next_job,
-    release_job_after_failure,
-    renew_job_lease,
-    resolve_storage_path,
-)
+from app.services.ingestion_queue import claim_next_job, release_job_after_failure, renew_job_lease
+from app.services.storage import get_storage_adapter
 
 logger = logging.getLogger("app.ingestion")
 settings = get_settings()
@@ -38,18 +36,16 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
                 DocumentVersion.tenant_id == job.tenant_id,
             )
         )
-        if document is None or version is None:
-            await release_job_after_failure(
-                session, job.id, "Document or document version is missing", worker_id=WORKER_ID
-            )
+        if document is None or document.status == "deleted" or version is None:
+            await release_job_after_failure(session, job.id, "Document or document version is missing", worker_id=WORKER_ID)
             return
         try:
-            file_path = resolve_storage_path(Path(settings.storage_path), version.storage_key)
-            extension = Path(version.source_filename).suffix.lower()
-            if not file_path.is_file():
-                raise FileNotFoundError("Uploaded source file is missing from persistent storage")
-
-            normalized = await asyncio.to_thread(parse_document, file_path, extension, title=document.title)
+            storage = get_storage_adapter()
+            with TemporaryDirectory(prefix="enterprise-rag-ingest-") as temp_dir:
+                file_path = Path(temp_dir) / version.source_filename
+                await asyncio.to_thread(storage.download_to_path, version.storage_key, file_path)
+                extension = Path(version.source_filename).suffix.lower()
+                normalized = await asyncio.to_thread(parse_document, file_path, extension, title=document.title)
             if lease_lost is not None and lease_lost.is_set():
                 await session.rollback()
                 return
@@ -60,7 +56,6 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             chunks = chunk_segments(segments, chunk_size=1000, overlap=150)
             if not chunks:
                 raise ValueError("Document produced no searchable chunks")
-
             provider = get_embedding_provider()
             embeddings = await provider.embed_documents([chunk.text for chunk in chunks]) if provider else []
             if provider and len(embeddings) != len(chunks):
@@ -71,55 +66,34 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             if provider:
                 for embedding in embeddings:
                     validate_embedding(embedding, provider.dimensions)
-
             if lease_lost is not None and lease_lost.is_set():
                 await session.rollback()
                 return
             version.extracted_text = extracted
             version.normalized_content = normalized.to_dict()
             await session.execute(delete(Chunk).where(Chunk.version_id == version.id))
-            session.add_all(
-                [
-                    Chunk(
-                        tenant_id=document.tenant_id,
-                        collection_id=document.collection_id,
-                        document_id=document.id,
-                        version_id=version.id,
-                        chunk_index=chunk.chunk_index,
-                        content=chunk.text,
-                        page_start=chunk.page_start,
-                        page_end=chunk.page_end,
-                        section=chunk.section,
-                        start_char=chunk.start_char,
-                        end_char=chunk.end_char,
-                        embedding=embeddings[index].vector if provider else None,
-                        embedding_model=embeddings[index].model if provider else None,
-                    )
-                    for index, chunk in enumerate(chunks)
-                ]
-            )
+            session.add_all([
+                Chunk(
+                    tenant_id=document.tenant_id, collection_id=document.collection_id,
+                    document_id=document.id, version_id=version.id, chunk_index=chunk.chunk_index,
+                    content=chunk.text, page_start=chunk.page_start, page_end=chunk.page_end,
+                    section=chunk.section, start_char=chunk.start_char, end_char=chunk.end_char,
+                    embedding=embeddings[index].vector if provider else None,
+                    embedding_model=embeddings[index].model if provider else None,
+                )
+                for index, chunk in enumerate(chunks)
+            ])
             document.status = "ready"
             await session.flush()
             lease_result = await session.execute(
-                text(
-                    """
+                text("""
                     UPDATE ingestion_jobs
-                    SET status = 'completed',
-                        finished_at = :finished_at,
-                        error_message = NULL,
-                        locked_until = NULL,
-                        locked_by = NULL
-                    WHERE id = :job_id
-                      AND status = 'processing'
-                      AND locked_by = :worker_id
-                      AND locked_until > now()
-                    """
-                ),
-                {
-                    "job_id": uuid.UUID(job_id),
-                    "worker_id": WORKER_ID,
-                    "finished_at": datetime.now(timezone.utc),
-                },
+                    SET status = 'completed', finished_at = :finished_at, error_message = NULL,
+                        locked_until = NULL, locked_by = NULL
+                    WHERE id = :job_id AND status = 'processing'
+                      AND locked_by = :worker_id AND locked_until > now()
+                """),
+                {"job_id": uuid.UUID(job_id), "worker_id": WORKER_ID, "finished_at": datetime.now(timezone.utc)},
             )
             if lease_result.rowcount != 1:
                 await session.rollback()
@@ -130,20 +104,12 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             await session.rollback()
             logger.exception("ingestion_job_failed", extra={"job_id": job_id, "worker_id": WORKER_ID})
             await release_job_after_failure(
-                session,
-                uuid.UUID(job_id),
-                str(exc),
-                base_seconds=settings.ingestion_retry_base_seconds,
-                worker_id=WORKER_ID,
+                session, uuid.UUID(job_id), str(exc),
+                base_seconds=settings.ingestion_retry_base_seconds, worker_id=WORKER_ID,
             )
 
 
-async def maintain_job_lease(
-    job_id: str,
-    stop_event: asyncio.Event,
-    lease_lost: asyncio.Event,
-) -> None:
-    """Keep long-running ingestion jobs leased; stop processing if ownership is lost."""
+async def maintain_job_lease(job_id: str, stop_event: asyncio.Event, lease_lost: asyncio.Event) -> None:
     interval = max(1, settings.ingestion_lease_seconds // 3)
     try:
         while True:
@@ -153,12 +119,7 @@ async def maintain_job_lease(
             except TimeoutError:
                 pass
             async with SessionFactory() as session:
-                renewed = await renew_job_lease(
-                    session,
-                    uuid.UUID(job_id),
-                    WORKER_ID,
-                    settings.ingestion_lease_seconds,
-                )
+                renewed = await renew_job_lease(session, uuid.UUID(job_id), WORKER_ID, settings.ingestion_lease_seconds)
             if not renewed:
                 lease_lost.set()
                 logger.warning("ingestion_lease_lost", extra={"job_id": job_id, "worker_id": WORKER_ID})
@@ -170,22 +131,75 @@ async def maintain_job_lease(
         logger.exception("ingestion_lease_heartbeat_failed", extra={"job_id": job_id, "worker_id": WORKER_ID})
 
 
+async def process_storage_deletion() -> bool:
+    async with SessionFactory() as session:
+        result = await session.execute(text("""
+            WITH candidate AS (
+                SELECT id FROM storage_deletions
+                WHERE (status = 'queued' AND available_at <= now())
+                   OR (status = 'processing' AND locked_until <= now())
+                ORDER BY created_at
+                FOR UPDATE SKIP LOCKED LIMIT 1
+            )
+            UPDATE storage_deletions AS item
+            SET status = 'processing', attempts = item.attempts + 1,
+                locked_by = :worker_id, locked_until = now() + interval '2 minutes'
+            FROM candidate WHERE item.id = candidate.id
+            RETURNING item.id
+        """), {"worker_id": WORKER_ID})
+        deletion_id = result.scalar_one_or_none()
+        await session.commit()
+    if deletion_id is None:
+        return False
+
+    async with SessionFactory() as session:
+        item = await session.get(StorageDeletion, deletion_id)
+        if item is None or item.locked_by != WORKER_ID:
+            return True
+        try:
+            await asyncio.to_thread(get_storage_adapter().delete, item.storage_key)
+            item.status = "completed"
+            item.finished_at = datetime.now(timezone.utc)
+            item.locked_by = None
+            item.locked_until = None
+            await session.flush()
+            remaining = await session.scalar(
+                select(StorageDeletion.id).where(
+                    StorageDeletion.document_id == item.document_id,
+                    StorageDeletion.status != "completed",
+                    StorageDeletion.id != item.id,
+                ).limit(1)
+            )
+            if remaining is None:
+                await session.execute(delete(Document).where(Document.id == item.document_id, Document.tenant_id == item.tenant_id))
+            await session.commit()
+        except Exception as exc:
+            await session.rollback()
+            current = await session.get(StorageDeletion, deletion_id)
+            if current is not None:
+                current.status = "queued"
+                current.available_at = datetime.now(timezone.utc) + timedelta(seconds=settings.storage_deletion_retry_seconds)
+                current.error_message = str(exc)[:2000]
+                current.locked_by = None
+                current.locked_until = None
+                await session.commit()
+            logger.exception("storage_deletion_failed", extra={"deletion_id": str(deletion_id)})
+    return True
+
+
 async def run_worker() -> None:
     logger.info("ingestion_worker_started", extra={"worker_id": WORKER_ID})
     try:
         while True:
             try:
+                if await process_storage_deletion():
+                    continue
                 async with SessionFactory() as session:
-                    job_id = await claim_next_job(
-                        session,
-                        WORKER_ID,
-                        settings.ingestion_lease_seconds,
-                    )
+                    job_id = await claim_next_job(session, WORKER_ID, settings.ingestion_lease_seconds)
                 if job_id is None:
                     await asyncio.sleep(settings.ingestion_poll_interval_seconds)
                     continue
-                stop_heartbeat = asyncio.Event()
-                lease_lost = asyncio.Event()
+                stop_heartbeat, lease_lost = asyncio.Event(), asyncio.Event()
                 heartbeat_task = asyncio.create_task(maintain_job_lease(job_id, stop_heartbeat, lease_lost))
                 try:
                     await process_job(job_id, lease_lost)
