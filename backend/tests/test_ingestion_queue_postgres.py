@@ -287,9 +287,7 @@ async def test_postgres_orphan_reconciliation_only_enqueues_old_unreferenced_obj
             assert orphan is not None and orphan.document_id is None and orphan.status == "queued"
             assert (
                 await session.scalar(
-                    select(StorageDeletion.id).where(
-                        StorageDeletion.storage_key == f"{tenant_id}/referenced.txt"
-                    )
+                    select(StorageDeletion.id).where(StorageDeletion.storage_key == f"{tenant_id}/referenced.txt")
                 )
                 is None
             )
