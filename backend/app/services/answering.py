@@ -47,7 +47,9 @@ def parse_grounded_output(output: str, evidence: list[EvidenceItem]) -> Grounded
         return GroundedAnswer(answer.strip(), (), True, "model_abstained")
 
     known_sources = {item.source_id for item in evidence}
-    citations = tuple(dict.fromkeys(source for source in raw_citations if isinstance(source, str) and source in known_sources))
+    citations = tuple(
+        dict.fromkeys(source for source in raw_citations if isinstance(source, str) and source in known_sources)
+    )
     inline_citations = set(re.findall(r"\[(S\d+)\]", answer))
     if (
         not answer.strip()
