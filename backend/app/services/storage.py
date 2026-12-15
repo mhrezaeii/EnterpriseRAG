@@ -91,6 +91,7 @@ class S3CompatibleStorageAdapter:
 
     def exists(self, storage_key: str) -> bool:
         from botocore.exceptions import ClientError
+
         try:
             self.client.head_object(Bucket=self.bucket, Key=validate_storage_key(storage_key))
             return True
