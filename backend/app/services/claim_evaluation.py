@@ -24,6 +24,8 @@ def evaluate_claim_cases(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
 
     seen_case_ids: set[str] = set()
     for case_index, case in enumerate(cases):
+        if not isinstance(case, dict):
+            raise ValueError(f"cases[{case_index}] must be an object")
         query_id = case.get("query_id")
         claims = case.get("claims")
         if not isinstance(query_id, str) or not query_id.strip():
