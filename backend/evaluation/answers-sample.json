@@ -1,0 +1,18 @@
+{
+  "cases": [
+    {
+      "query_id": "synthetic-answer-001",
+      "predicted_citations": ["S1", "S2"],
+      "relevant_citations": ["S1"],
+      "predicted_abstained": false,
+      "expected_abstained": false
+    },
+    {
+      "query_id": "synthetic-answer-002",
+      "predicted_citations": [],
+      "relevant_citations": [],
+      "predicted_abstained": true,
+      "expected_abstained": true
+    }
+  ]
+}
