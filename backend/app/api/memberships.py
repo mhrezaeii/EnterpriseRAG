@@ -59,7 +59,16 @@ async def update_member_role(
             raise HTTPException(status_code=409, detail="An organization must retain at least one owner")
     previous_role = membership.role
     membership.role = payload.role
-    session.add(AuditEvent(tenant_id=context.tenant_id, actor_user_id=context.user_id, action="membership.role_updated", resource_type="membership", resource_id=str(user_id), details={"previous_role": previous_role, "new_role": payload.role}))
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="membership.role_updated",
+            resource_type="membership",
+            resource_id=str(user_id),
+            details={"previous_role": previous_role, "new_role": payload.role},
+        )
+    )
     await session.commit()
     user = await session.get(User, user_id)
     return MembershipRead(user_id=user_id, email=user.email, display_name=user.display_name, role=membership.role)
@@ -85,7 +94,16 @@ async def remove_member(user_id: uuid.UUID, session: SessionDep, context: AdminD
         )
         if owner_count <= 1:
             raise HTTPException(status_code=409, detail="An organization must retain at least one owner")
-    session.add(AuditEvent(tenant_id=context.tenant_id, actor_user_id=context.user_id, action="membership.removed", resource_type="membership", resource_id=str(user_id), details={"removed_role": membership.role}))
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="membership.removed",
+            resource_type="membership",
+            resource_id=str(user_id),
+            details={"removed_role": membership.role},
+        )
+    )
     await session.delete(membership)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
