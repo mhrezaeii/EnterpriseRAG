@@ -79,6 +79,8 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
     latencies: dict[str, list[float]] = {name: [] for name in strategies}
     case_results: list[dict[str, Any]] = []
 
+    candidate_limit = limit * 3
+
     async with SessionFactory() as session:
         for case in cases:
             strategy_started = time.perf_counter()
@@ -94,14 +96,14 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
                 tenant_id=tenant_id,
                 collection_ids=collection_ids,
                 query=query,
-                limit=limit,
+                limit=candidate_limit,
             )
             elapsed = (time.perf_counter() - started) * 1000
             strategies["lexical"].append(
-                {"retrieved_chunk_ids": [str(item.chunk_id) for item in lexical], "relevant_chunk_ids": relevant}
+                {"retrieved_chunk_ids": [str(item.chunk_id) for item in lexical[:limit]], "relevant_chunk_ids": relevant}
             )
             latencies["lexical"].append(elapsed)
-            row["strategies"]["lexical"] = {"returned": len(lexical), "latency_ms": round(elapsed, 3)}
+            row["strategies"]["lexical"] = {"returned": min(len(lexical), limit), "latency_ms": round(elapsed, 3)}
 
             vector: list[RetrievedChunk] = []
             fused: list[RetrievedChunk] = []
@@ -113,26 +115,26 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
                     tenant_id=tenant_id,
                     collection_ids=collection_ids,
                     query_vector=embedding.vector,
-                    limit=limit,
+                    limit=candidate_limit,
                 )
                 vector_elapsed = (time.perf_counter() - vector_started) * 1000
                 strategies["vector"].append(
-                    {"retrieved_chunk_ids": [str(item.chunk_id) for item in vector], "relevant_chunk_ids": relevant}
+                    {"retrieved_chunk_ids": [str(item.chunk_id) for item in vector[:limit]], "relevant_chunk_ids": relevant}
                 )
                 latencies["vector"].append(vector_elapsed)
                 row["strategies"]["vector"] = {
-                    "returned": len(vector),
+                    "returned": min(len(vector), limit),
                     "latency_ms": round(vector_elapsed, 3),
                 }
 
-                fused = reciprocal_rank_fusion(vector, lexical, limit=limit)
+                fused = reciprocal_rank_fusion(vector, lexical, limit=candidate_limit)
                 fused_elapsed = (time.perf_counter() - strategy_started) * 1000
                 strategies["hybrid_rrf"].append(
-                    {"retrieved_chunk_ids": [str(item.chunk_id) for item in fused], "relevant_chunk_ids": relevant}
+                    {"retrieved_chunk_ids": [str(item.chunk_id) for item in fused[:limit]], "relevant_chunk_ids": relevant}
                 )
                 latencies["hybrid_rrf"].append(fused_elapsed)
                 row["strategies"]["hybrid_rrf"] = {
-                    "returned": len(fused),
+                    "returned": min(len(fused), limit),
                     "latency_ms": round(fused_elapsed, 3),
                 }
 
