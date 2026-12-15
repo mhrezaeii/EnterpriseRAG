@@ -58,8 +58,15 @@ class LocalStorageAdapter:
 
 
 class S3CompatibleStorageAdapter:
-    def __init__(self, *, bucket: str, endpoint_url: str | None, region: str,
-                 access_key: str | None, secret_key: str | None) -> None:
+    def __init__(
+        self,
+        *,
+        bucket: str,
+        endpoint_url: str | None,
+        region: str,
+        access_key: str | None,
+        secret_key: str | None,
+    ) -> None:
         if not bucket:
             raise ValueError("S3 storage bucket is required")
         self.bucket = bucket

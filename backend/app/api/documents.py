@@ -15,6 +15,7 @@ from app.db.session import get_session
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.models.storage import StorageDeletion
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
+from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
 from app.services.storage import get_storage_adapter
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -39,7 +40,6 @@ async def upload_document(
     extension = Path(filename).suffix.lower()
     if extension not in {".pdf", ".docx", ".xlsx", ".txt", ".md", ".markdown"}:
         raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown")
-    from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
     if extension not in SUPPORTED_EXTENSIONS:
         raise HTTPException(status_code=415, detail="Unsupported file extension")
     content_type = (file.content_type or "").lower()
@@ -153,12 +153,16 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep, context: 
     if not await has_collection_permission(session, context, document.collection_id, "write"):
         raise HTTPException(status_code=404, detail="Document not found")
 
-    versions = list((await session.scalars(
-        select(DocumentVersion).where(
-            DocumentVersion.document_id == document.id,
-            DocumentVersion.tenant_id == context.tenant_id,
-        )
-    )).all())
+    versions = list(
+        (
+            await session.scalars(
+                select(DocumentVersion).where(
+                    DocumentVersion.document_id == document.id,
+                    DocumentVersion.tenant_id == context.tenant_id,
+                )
+            )
+        ).all()
+    )
     for version in versions:
         session.add(StorageDeletion(
             tenant_id=context.tenant_id,

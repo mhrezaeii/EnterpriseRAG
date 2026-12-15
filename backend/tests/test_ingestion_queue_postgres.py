@@ -121,7 +121,6 @@ async def test_postgres_lease_renewal_and_retry_persist() -> None:
         await cleanup_tenant(tenant_id)
 
 
-
 @pytest.mark.asyncio
 async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(monkeypatch) -> None:
     from app.services import ingestion_worker
@@ -142,11 +141,13 @@ async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(mon
             )
             session.add(version)
             await session.flush()
-            session.add(StorageDeletion(
-                tenant_id=tenant_id,
-                document_id=document_id,
-                storage_key=version.storage_key,
-            ))
+            session.add(
+                StorageDeletion(
+                    tenant_id=tenant_id,
+                    document_id=document_id,
+                    storage_key=version.storage_key,
+                )
+            )
             await session.commit()
 
         deleted_keys = []

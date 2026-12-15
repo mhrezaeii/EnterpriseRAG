@@ -199,7 +199,9 @@ async def process_storage_deletion() -> bool:
             current = await session.get(StorageDeletion, deletion_id)
             if current is not None:
                 current.status = "queued"
-                current.available_at = datetime.now(timezone.utc) + timedelta(seconds=settings.storage_deletion_retry_seconds)
+                current.available_at = datetime.now(timezone.utc) + timedelta(
+                    seconds=settings.storage_deletion_retry_seconds
+                )
                 current.error_message = str(exc)[:2000]
                 current.locked_by = None
                 current.locked_until = None
