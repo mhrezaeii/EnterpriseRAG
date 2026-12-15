@@ -6,7 +6,8 @@ from sqlalchemy import select, text
 
 from app.db.session import SessionFactory, engine
 from app.models.identity import Tenant
-from app.models.knowledge import Collection, Document, IngestionJob
+from app.models.knowledge import Collection, Document, DocumentVersion, IngestionJob
+from app.models.storage import StorageDeletion
 from app.services.ingestion_queue import claim_next_job, release_job_after_failure, renew_job_lease
 
 
@@ -116,5 +117,55 @@ async def test_postgres_lease_renewal_and_retry_persist() -> None:
             assert job.error_message == "temporary integration failure"
             assert job.available_at is not None
             assert document is not None and document.status == "queued"
+    finally:
+        await cleanup_tenant(tenant_id)
+
+
+
+@pytest.mark.asyncio
+async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(monkeypatch) -> None:
+    from app.services import ingestion_worker
+
+    tenant_id, job_ids = await seed_jobs(1)
+    document_id = None
+    try:
+        async with SessionFactory() as session:
+            job = await session.get(IngestionJob, job_ids[0])
+            document_id = job.document_id
+            version = DocumentVersion(
+                tenant_id=tenant_id,
+                document_id=document_id,
+                version_number=1,
+                source_filename="source.txt",
+                content_sha256="a" * 64,
+                storage_key=f"{tenant_id}/source.txt",
+            )
+            session.add(version)
+            await session.flush()
+            session.add(StorageDeletion(
+                tenant_id=tenant_id,
+                document_id=document_id,
+                storage_key=version.storage_key,
+            ))
+            await session.commit()
+
+        deleted_keys = []
+
+        class FakeStorage:
+            def delete(self, storage_key: str) -> None:
+                deleted_keys.append(storage_key)
+
+        monkeypatch.setattr(ingestion_worker, "get_storage_adapter", lambda: FakeStorage())
+        processed = await ingestion_worker.process_storage_deletion()
+
+        assert processed is True
+        assert deleted_keys == [f"{tenant_id}/source.txt"]
+        async with SessionFactory() as session:
+            assert await session.get(Document, document_id) is None
+            deletion = await session.scalar(
+                select(StorageDeletion).where(StorageDeletion.document_id == document_id)
+            )
+            assert deletion is not None
+            assert deletion.status == "completed"
     finally:
         await cleanup_tenant(tenant_id)

@@ -1,5 +1,7 @@
+import asyncio
 import hashlib
 import uuid
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
@@ -72,7 +74,7 @@ async def upload_document(
     document_id, version_id, job_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
     storage_key = f"{context.tenant_id}/{version_id}{extension}"
     storage = get_storage_adapter()
-    await __import__("asyncio").to_thread(storage.put_bytes, storage_key, content)
+    await asyncio.to_thread(storage.put_bytes, storage_key, content)
     try:
         document = Document(
             id=document_id, tenant_id=context.tenant_id, collection_id=collection_id,
@@ -156,9 +158,16 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep, context: 
     await session.execute(
         update(IngestionJob)
         .where(IngestionJob.document_id == document.id, IngestionJob.tenant_id == context.tenant_id)
-        .values(status="failed", error_message="Document deleted", finished_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc), locked_by=None, locked_until=None)
+        .values(status="failed", error_message="Document deleted", finished_at=datetime.now(timezone.utc), locked_by=None, locked_until=None)
     )
     await session.execute(delete(Chunk).where(Chunk.document_id == document.id, Chunk.tenant_id == context.tenant_id))
-    await session.execute(delete(DocumentVersion).where(DocumentVersion.document_id == document.id, DocumentVersion.tenant_id == context.tenant_id))
+    await session.execute(
+        delete(DocumentVersion).where(
+            DocumentVersion.document_id == document.id,
+            DocumentVersion.tenant_id == context.tenant_id,
+        )
+    )
+    if not versions:
+        await session.delete(document)
     await session.commit()
     return {"status": "deletion_queued", "document_id": str(document.id), "storage_objects": len(versions)}
