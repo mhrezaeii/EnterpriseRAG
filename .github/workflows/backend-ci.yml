@@ -57,11 +57,12 @@ jobs:
         run: alembic upgrade head --sql > /tmp/enterprise-rag-migrations.sql
       - name: Apply migrations to PostgreSQL
         run: alembic upgrade head
-      - name: Start MinIO for S3 integration tests
+      - name: Start RustFS for S3 integration tests
         run: |
           docker run --detach --name enterprise-rag-rustfs --publish 9000:9000 \
             --env RUSTFS_ACCESS_KEY=testaccesskey \
             --env RUSTFS_SECRET_KEY=testsecretkey123 \
+            --env RUSTFS_VOLUMES=/data \
             rustfs/rustfs:1.0.7 /data
           for attempt in $(seq 1 30); do
             if curl --fail --silent http://127.0.0.1:9000/health; then
@@ -93,4 +94,4 @@ jobs:
         working-directory: .
         run: |
           docker compose down --volumes --remove-orphans
-          docker rm --force enterprise-rag-minio 2>/dev/null || true
+          docker rm --force enterprise-rag-rustfs 2>/dev/null || true
