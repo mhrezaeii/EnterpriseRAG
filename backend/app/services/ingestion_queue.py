@@ -119,7 +119,15 @@ async def release_job_after_failure(
         .values(**values)
     )
     if result.rowcount == 1:
-        await session.execute(
+        job.status = "failed" if exhausted else "queued"
+        job.error_message = error[:2000]
+        job.locked_by = None
+        job.locked_until = None
+        job.finished_at = now if exhausted else None
+        if not exhausted:
+            job.available_at = values["available_at"]
+
+        document_result = await session.execute(
             update(Document)
             .where(
                 Document.id == job.document_id,
@@ -128,6 +136,10 @@ async def release_job_after_failure(
             )
             .values(status="failed" if exhausted else "queued")
         )
+        if document_result.rowcount == 1:
+            document = await session.get(Document, job.document_id)
+            if document is not None and document.status != "deleted":
+                document.status = "failed" if exhausted else "queued"
     await session.commit()
 
 

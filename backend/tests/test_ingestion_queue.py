@@ -77,6 +77,7 @@ async def test_release_job_schedules_retry_and_requeues_document() -> None:
     job = SimpleNamespace(
         id=uuid.uuid4(),
         document_id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
         attempts=2,
         max_attempts=5,
         error_message=None,
@@ -88,9 +89,15 @@ async def test_release_job_schedules_retry_and_requeues_document() -> None:
     )
     document = SimpleNamespace(status="processing")
 
+    class Result:
+        rowcount = 1
+
     class Session:
         async def get(self, model, item_id):
             return job if model.__name__ == "IngestionJob" else document
+
+        async def execute(self, statement):
+            return Result()
 
         commit = AsyncMock()
 
@@ -110,6 +117,7 @@ async def test_release_job_marks_final_attempt_failed() -> None:
     job = SimpleNamespace(
         id=uuid.uuid4(),
         document_id=uuid.uuid4(),
+        tenant_id=uuid.uuid4(),
         attempts=5,
         max_attempts=5,
         error_message=None,
