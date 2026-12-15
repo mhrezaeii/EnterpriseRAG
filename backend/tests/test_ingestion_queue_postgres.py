@@ -171,7 +171,6 @@ async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(mon
         await cleanup_tenant(tenant_id)
 
 
-
 @pytest.mark.asyncio
 async def test_postgres_stale_failure_handler_cannot_resurrect_deleted_document() -> None:
     tenant_id, job_ids = await seed_jobs(1)
@@ -185,7 +184,9 @@ async def test_postgres_stale_failure_handler_cannot_resurrect_deleted_document(
                 {"document_id": job.document_id},
             )
             await session.execute(
-                text("UPDATE ingestion_jobs SET status = 'failed', locked_by = NULL, locked_until = NULL WHERE id = :job_id"),
+                text(
+                    "UPDATE ingestion_jobs SET status = 'failed', locked_by = NULL, locked_until = NULL WHERE id = :job_id"
+                ),
                 {"job_id": job_ids[0]},
             )
             await session.commit()

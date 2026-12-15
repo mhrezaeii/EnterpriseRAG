@@ -213,7 +213,8 @@ async def process_storage_deletion() -> bool:
 async def finalize_deleted_documents() -> None:
     """Finish tombstones left behind by concurrent deletion workers or a prior crash."""
     async with SessionFactory() as session:
-        await session.execute(text("""
+        await session.execute(
+            text("""
             DELETE FROM documents AS document
             WHERE document.status = 'deleted'
               AND NOT EXISTS (
@@ -223,7 +224,8 @@ async def finalize_deleted_documents() -> None:
                     AND deletion.document_id = document.id
                     AND deletion.status <> 'completed'
               )
-        """))
+        """)
+        )
         await session.commit()
 
 
