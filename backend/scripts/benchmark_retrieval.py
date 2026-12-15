@@ -8,7 +8,11 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.session import SessionFactory
+from app.models.knowledge import Chunk, Collection, Document
 from app.services.embedding_factory import get_embedding_provider
 from app.services.evaluation import evaluate_retrieval_cases
 from app.services.reranker_factory import get_reranker
@@ -63,7 +67,55 @@ def validate_dataset(payload: Any) -> list[dict[str, Any]]:
         uuid.UUID(case["tenant_id"])
         for collection_id in case["collection_ids"]:
             uuid.UUID(collection_id)
+        for chunk_id in case["relevant_chunk_ids"]:
+            uuid.UUID(chunk_id)
     return payload["cases"]
+
+
+async def validate_case_scope(
+    session: AsyncSession,
+    *,
+    tenant_id: uuid.UUID,
+    collection_ids: list[uuid.UUID],
+    relevant_chunk_ids: list[str],
+) -> None:
+    scoped_collections = set(
+        (
+            await session.scalars(
+                select(Collection.id).where(
+                    Collection.tenant_id == tenant_id,
+                    Collection.id.in_(collection_ids),
+                )
+            )
+        ).all()
+    )
+    if scoped_collections != set(collection_ids):
+        raise ValueError("A benchmark collection does not belong to the supplied tenant")
+
+    if not relevant_chunk_ids:
+        return
+
+    expected_chunk_ids = {uuid.UUID(value) for value in relevant_chunk_ids}
+    scoped_chunks = set(
+        (
+            await session.scalars(
+                select(Chunk.id)
+                .join(
+                    Document,
+                    (Document.id == Chunk.document_id)
+                    & (Document.tenant_id == Chunk.tenant_id),
+                )
+                .where(
+                    Chunk.tenant_id == tenant_id,
+                    Chunk.collection_id.in_(collection_ids),
+                    Chunk.id.in_(expected_chunk_ids),
+                    Document.status == "ready",
+                )
+            )
+        ).all()
+    )
+    if scoped_chunks != expected_chunk_ids:
+        raise ValueError("A relevant chunk does not belong to the supplied tenant/collections or is not ready")
 
 
 async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, Any]:
@@ -89,6 +141,12 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
             collection_ids = [uuid.UUID(value) for value in case["collection_ids"]]
             query = case["query"]
             relevant = case["relevant_chunk_ids"]
+            await validate_case_scope(
+                session,
+                tenant_id=tenant_id,
+                collection_ids=collection_ids,
+                relevant_chunk_ids=relevant,
+            )
             row: dict[str, Any] = {"query_id": case.get("query_id"), "strategies": {}}
 
             started = time.perf_counter()
