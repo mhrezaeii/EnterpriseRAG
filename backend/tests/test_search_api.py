@@ -27,3 +27,18 @@ def test_search_request_rejects_empty_collection_scope() -> None:
 def test_search_request_rejects_out_of_range_limit(limit: int) -> None:
     with pytest.raises(ValidationError):
         SearchRequest(query="policy retention", collection_ids=[uuid.uuid4()], limit=limit)
+
+
+def test_search_filters_validate_page_range_and_filter_limits() -> None:
+    with pytest.raises(ValidationError):
+        SearchRequest(
+            query="security policy",
+            collection_ids=[uuid.uuid4()],
+            filters={"page_from": 4, "page_to": 2},
+        )
+    with pytest.raises(ValidationError):
+        SearchRequest(
+            query="security policy",
+            collection_ids=[uuid.uuid4()],
+            filters={"source_filenames": [""]},
+        )
