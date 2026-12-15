@@ -141,16 +141,19 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
 
             if reranker is not None:
                 rerank_candidates = fused if embedding_provider is not None else lexical
-                ranked = await reranker.rerank(
-                    query=query,
-                    documents=[item.content for item in rerank_candidates],
-                    top_n=limit,
-                )
-                reranked = (
-                    rerank_chunks(rerank_candidates, [item.index for item in ranked], limit)
-                    if ranked
-                    else rerank_candidates[:limit]
-                )
+                if rerank_candidates:
+                    ranked = await reranker.rerank(
+                        query=query,
+                        documents=[item.content for item in rerank_candidates],
+                        top_n=limit,
+                    )
+                    reranked = (
+                        rerank_chunks(rerank_candidates, [item.index for item in ranked], limit)
+                        if ranked
+                        else rerank_candidates[:limit]
+                    )
+                else:
+                    reranked = []
                 rerank_elapsed = (time.perf_counter() - strategy_started) * 1000
                 strategies[reranked_strategy].append(
                     {
