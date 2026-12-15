@@ -71,7 +71,7 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Execute live evaluations against the reviewed corpus and compare retrieval strategies.
 - [x] Add human-reviewed claim-level faithfulness labels, source-overlap metrics, validation, CLI, synthetic contract sample, and annotation protocol; execution against reviewed answers remains pending.
 - [ ] Run citation and abstention evaluation against reviewed answers and review claim-level faithfulness results.
-- [ ] Security regression and load baseline.
+- [x] Add production configuration guardrails that reject the built-in development JWT secret and secrets shorter than 32 characters, with regression tests.\n- [ ] Security regression suite expansion and load baseline.
 
 ## Phase 09 — Production readiness and release
 **Status: Not started**
