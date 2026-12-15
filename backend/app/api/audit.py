@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.dependencies import TenantContext, get_tenant_context, require_roles
+from app.api.dependencies import TenantContext, require_roles
 from app.db.session import get_session
 from app.models.audit import AuditEvent
 from app.schemas.audit import AuditEventRead
