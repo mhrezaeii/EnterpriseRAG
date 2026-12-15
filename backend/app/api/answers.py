@@ -7,7 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import TenantContext, get_tenant_context
 from app.api.search import search as execute_search
 from app.db.session import get_session
-from app.schemas.answers import AnswerCitation, AnswerResponse
+from app.schemas.answers import AnswerCitation, AnswerRequest, AnswerResponse
 from app.schemas.search import SearchRequest
 from app.services.answering import SYSTEM_PROMPT, build_user_prompt, parse_grounded_output
 from app.services.evidence import assemble_evidence
@@ -20,7 +20,7 @@ TenantDep = Annotated[TenantContext, Depends(get_tenant_context)]
 
 
 @router.post("", response_model=AnswerResponse)
-async def answer(payload: SearchRequest, session: SessionDep, context: TenantDep) -> AnswerResponse:
+async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep) -> AnswerResponse:
     retrieval = await execute_search(payload, session, context)
     evidence = assemble_evidence(retrieval.results)
     if not evidence:

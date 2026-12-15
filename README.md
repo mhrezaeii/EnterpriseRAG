@@ -4,7 +4,7 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Active early implementation. The backend now includes tenant- and collection-scoped retrieval, metadata filters, retrieval diagnostics, a durable PostgreSQL ingestion/deletion queue, Local and S3-compatible storage, retention/orphan reconciliation, and an authenticated grounded-answer API with validated citations and abstention. The frontend remains a foundation preview; conversation history, reranking, OCR, audit administration, full UI integration, and production security/load hardening remain outstanding.
+> **Project status:** Active early implementation. The backend now includes tenant- and collection-scoped retrieval, metadata filters, retrieval diagnostics, a durable PostgreSQL ingestion/deletion queue, Local and S3-compatible storage, retention/orphan reconciliation, and an authenticated grounded-answer API with validated citations and abstention. The frontend remains a foundation preview; reranking, OCR, audit administration, full UI integration, and production security/load hardening remain outstanding.
 
 ## Current implementation
 
@@ -20,7 +20,8 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Authenticated `POST /api/v1/search` with tenant and collection permission enforcement, document/source/section/page filters, and per-stage retrieval diagnostics.
 - Authenticated `POST /api/v1/answers` with provider-neutral generation, OpenAI-compatible Chat Completions adapter, bounded evidence assembly, citation allow-list validation, and abstention.
 - Docker Compose development environment with PostgreSQL, API, ingestion worker, and web application.
-- Next.js App Router frontend foundation; live search/answer UI integration and conversation history remain pending.
+- Conversation history with tenant/user ownership, ordered user/assistant messages, persisted citations and retrieval diagnostics, and authenticated create/list/detail endpoints.
+- Next.js App Router frontend foundation; live search/answer UI integration remains pending.
 - GitHub Actions validation for Ruff, PostgreSQL integration, RustFS S3-compatible integration, migrations, Docker Compose, and clean-checkout full-stack startup.
 
 ### Ingestion, retrieval, and answering limitations
@@ -30,7 +31,8 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - The pgvector schema is fixed at 384 dimensions; configured embedding models must return exactly 384 values.
 - Reranking is not implemented; hybrid ranking currently uses Reciprocal Rank Fusion.
 - Grounded answers require a configured generation provider. If evidence exists but no generation provider is configured, the answer endpoint returns `503`; if retrieval finds no evidence, it abstains without calling a model.
-- Conversation persistence/history, audit-event administration, and frontend integration are not implemented yet.
+- Conversation history is available through the API, but the frontend has not yet been connected to it.
+- Audit-event administration and production-scale load testing, deployment hardening, backup/restore validation, and security review remain outstanding.
 - Production-scale load testing, deployment hardening, backup/restore validation, and security review remain outstanding.
 
 ## Run locally
@@ -51,7 +53,10 @@ Storage defaults to local filesystem. To use an S3-compatible service, set `STOR
 Register an organization with `POST /api/v1/auth/register`, then authenticate with `POST /api/v1/auth/login` using the returned `tenant_id`. Send the returned access token as `Authorization: Bearer <token>` to protected endpoints.
 
 - `POST /api/v1/search`: retrieve authorized chunks. Optional `filters` support `document_ids`, `source_filenames`, `sections`, `page_from`, and `page_to`.
-- `POST /api/v1/answers`: use the same request shape to generate an evidence-grounded answer. The response includes `abstained`, validated `citations`, and retrieval diagnostics.
+- `POST /api/v1/answers`: use the same request shape to generate an evidence-grounded answer. Optionally pass `conversation_id` to continue a conversation; omit it to create one automatically. The response includes the resulting ID, `abstained`, validated `citations`, and retrieval diagnostics.
+- `POST /api/v1/conversations`: create an empty conversation (optional `title`).
+- `GET /api/v1/conversations`: list the authenticated user's conversations in the active tenant.
+- `GET /api/v1/conversations/{conversation_id}`: read a conversation and its ordered messages, citations, and diagnostics. Other users' and tenants' conversations are concealed with `404`.
 
 Set a strong, unique `SECRET_KEY` outside local development; rotate it securely and never commit production secrets.
 
@@ -102,10 +107,10 @@ The system is organized around replaceable API/application, document pipeline, r
 |---|---|
 | 00 — Product discovery and requirements | Complete |
 | 01 — Architecture and technical decisions | Complete |
-| 02 — Repository foundation | In progress |
-| 03 — Document intelligence | In progress |
-| 04 — Retrieval engine | In progress |
-| 05 — Reranking and grounded generation | Not started |
+| 02 — Repository foundation | Complete |
+| 03 — Document intelligence | In progress — production load testing remains |
+| 04 — Retrieval engine | Complete |
+| 05 — Reranking and grounded generation | In progress — conversation persistence complete; reranker pending |
 | 06 — Enterprise security and governance | In progress — initial tenant/collection authorization implemented; membership lifecycle and audit controls pending |
 | 07 — Frontend | Foundation started (Phase 02 web shell only) |
 | 08 — Evaluation and testing | Not started |

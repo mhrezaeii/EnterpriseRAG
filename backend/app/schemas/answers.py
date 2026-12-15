@@ -1,6 +1,12 @@
+import uuid
+
 from pydantic import BaseModel
 
-from app.schemas.search import SearchDiagnostics
+from app.schemas.search import SearchDiagnostics, SearchRequest
+
+
+class AnswerRequest(SearchRequest):
+    conversation_id: uuid.UUID | None = None
 
 
 class AnswerCitation(BaseModel):
@@ -21,3 +27,4 @@ class AnswerResponse(BaseModel):
     reason: str | None
     citations: list[AnswerCitation]
     retrieval_diagnostics: SearchDiagnostics
+    conversation_id: uuid.UUID
