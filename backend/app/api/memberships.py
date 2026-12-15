@@ -50,9 +50,9 @@ async def update_member_role(
         raise HTTPException(status_code=403, detail="Only an owner can change owner privileges")
     if membership.role == "owner" and payload.role != "owner":
         owner_count = await session.scalar(
-            select(func.count()).select_from(Membership).where(
-                Membership.tenant_id == context.tenant_id, Membership.role == "owner"
-            )
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.tenant_id == context.tenant_id, Membership.role == "owner")
         )
         if owner_count <= 1:
             raise HTTPException(status_code=409, detail="An organization must retain at least one owner")
