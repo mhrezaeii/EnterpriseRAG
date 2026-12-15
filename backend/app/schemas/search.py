@@ -46,6 +46,8 @@ class SearchDiagnostics(BaseModel):
     embedding_ms: float
     vector_ms: float
     fusion_ms: float
+    rerank_ms: float = 0.0
+    reranked: bool = False
     lexical_candidates: int
     vector_candidates: int
     returned: int

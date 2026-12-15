@@ -150,6 +150,19 @@ async def lexical_search(
     ]
 
 
+def rerank_chunks(candidates: list[RetrievedChunk], ranked_indices: list[int], limit: int) -> list[RetrievedChunk]:
+    seen: set[int] = set()
+    selected = []
+    for index in ranked_indices:
+        if index < 0 or index >= len(candidates) or index in seen:
+            raise ValueError("Reranker returned an invalid or duplicate candidate index")
+        seen.add(index)
+        selected.append(candidates[index])
+        if len(selected) >= limit:
+            break
+    return selected
+
+
 def reciprocal_rank_fusion(*ranked_lists: list[RetrievedChunk], k: int = 60, limit: int = 20) -> list[RetrievedChunk]:
     """Fuse ranked result lists; scores are RRF scores, not calibrated probabilities."""
     if k <= 0 or limit <= 0:

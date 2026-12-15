@@ -34,6 +34,10 @@ class Settings(BaseSettings):
     generation_api_key: str | None = None
     generation_timeout_seconds: float = Field(default=60.0, ge=1, le=300)
     generation_max_output_tokens: int = Field(default=1200, ge=1, le=8192)
+    reranker_base_url: str | None = None
+    reranker_model: str | None = None
+    reranker_api_key: str | None = None
+    reranker_timeout_seconds: float = Field(default=30.0, ge=1, le=300)
     ingestion_poll_interval_seconds: float = 2.0
     ingestion_lease_seconds: int = 900
     ingestion_retry_base_seconds: int = 5

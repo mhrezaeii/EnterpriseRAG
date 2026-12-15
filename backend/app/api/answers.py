@@ -32,6 +32,24 @@ async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep
             retrieval_diagnostics=retrieval.diagnostics,
         )
 
+    history: list[dict[str, str]] = []
+    if payload.conversation_id is not None:
+        conversation = await session.scalar(select(Conversation).where(
+            Conversation.id == payload.conversation_id,
+            Conversation.tenant_id == context.tenant_id,
+            Conversation.user_id == context.user_id,
+        ))
+        if conversation is None:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+        previous_messages = await session.scalars(
+            select(ConversationMessage)
+            .where(ConversationMessage.tenant_id == context.tenant_id,
+                   ConversationMessage.conversation_id == conversation.id)
+            .order_by(ConversationMessage.sequence.desc())
+            .limit(10)
+        )
+        history = [{"role": item.role, "content": item.content} for item in reversed(list(previous_messages.all()))]
+
     try:
         provider = get_generation_provider()
     except ValueError as exc:
@@ -42,7 +60,7 @@ async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep
     try:
         output = await provider.generate(
             system_prompt=SYSTEM_PROMPT,
-            user_prompt=build_user_prompt(payload.query, evidence),
+            user_prompt=build_user_prompt(payload.query, evidence, history),
         )
         grounded = parse_grounded_output(output, evidence)
     except Exception as exc:

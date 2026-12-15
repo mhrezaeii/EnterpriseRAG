@@ -41,14 +41,15 @@ Status is updated only when the phase exit criteria are met.
 - [x] Tenant/collection permission scoping, document/source/section/page filters, ready-document enforcement, and per-stage retrieval diagnostics.
 
 ## Phase 05 — Reranking and grounded generation
-**Status: In progress — grounded generation and conversation persistence/history implemented; reranker remains**
+**Status: In progress — grounded generation, conversation persistence/history, and optional reranking implemented; evaluation remains**
 - [x] Provider-neutral generation contract and OpenAI-compatible Chat Completions adapter.
 - [x] Bounded evidence assembly with source identifiers and prompt-injection isolation for retrieved text.
 - [x] Citation allow-list validation, inline citation validation, malformed-output handling, and abstention.
 - [x] Authenticated answer API reusing tenant/collection authorization and retrieval diagnostics.
 - [x] Tenant- and user-owned conversations with ordered message persistence, citations/diagnostics snapshots, and authenticated create/list/detail endpoints.
 - [x] Answer requests can create a conversation automatically or append a turn to an owned conversation; user and assistant messages are persisted atomically.
-- [ ] Provider-neutral reranker contract, optional adapter/configuration, fallback to RRF, and ranking tests.
+- [x] Provider-neutral reranker contract, optional Cohere-compatible adapter/configuration, fallback to RRF, and ranking tests.
+- [x] Atomic answer-turn persistence with ownership checks, conversation context, and abstention history.
 
 ## Phase 06 — Enterprise security and governance
 **Status: In progress**

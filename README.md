@@ -4,7 +4,7 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Active early implementation. The backend now includes tenant- and collection-scoped retrieval, metadata filters, retrieval diagnostics, a durable PostgreSQL ingestion/deletion queue, Local and S3-compatible storage, retention/orphan reconciliation, and an authenticated grounded-answer API with validated citations and abstention. The frontend remains a foundation preview; reranking, OCR, audit administration, full UI integration, and production security/load hardening remain outstanding.
+> **Project status:** Active early implementation. The backend now includes tenant- and collection-scoped retrieval, metadata filters, retrieval diagnostics, a durable PostgreSQL ingestion/deletion queue, Local and S3-compatible storage, retention/orphan reconciliation, validated grounded answers, and tenant/user-scoped conversation history. The frontend remains a foundation preview; OCR, audit administration, full UI integration, and production security/load hardening remain outstanding.
 
 ## Current implementation
 
@@ -18,7 +18,8 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Durable storage-deletion outbox, tombstone deletion, retention policies, and grace-period orphan reconciliation.
 - Lexical PostgreSQL full-text search, pgvector cosine search, and Reciprocal Rank Fusion.
 - Authenticated `POST /api/v1/search` with tenant and collection permission enforcement, document/source/section/page filters, and per-stage retrieval diagnostics.
-- Authenticated `POST /api/v1/answers` with provider-neutral generation, OpenAI-compatible Chat Completions adapter, bounded evidence assembly, citation allow-list validation, and abstention.
+- Authenticated `POST /api/v1/answers` with provider-neutral generation, OpenAI-compatible Chat Completions adapter, bounded evidence assembly, citation allow-list validation, abstention, and atomic turn persistence.
+- Optional provider-neutral reranking contract with a Cohere-compatible HTTP adapter and RRF fallback.
 - Docker Compose development environment with PostgreSQL, API, ingestion worker, and web application.
 - Conversation history with tenant/user ownership, ordered user/assistant messages, persisted citations and retrieval diagnostics, and authenticated create/list/detail endpoints.
 - Next.js App Router frontend foundation; live search/answer UI integration remains pending.
@@ -29,9 +30,9 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Scanned PDFs require OCR, which is not enabled.
 - Embeddings are optional. Without an embedding provider, search runs in lexical mode.
 - The pgvector schema is fixed at 384 dimensions; configured embedding models must return exactly 384 values.
-- Reranking is not implemented; hybrid ranking currently uses Reciprocal Rank Fusion.
+- Optional reranking uses a Cohere-compatible `/rerank` adapter; without configuration or when the provider fails, Reciprocal Rank Fusion remains the fallback.
 - Grounded answers require a configured generation provider. If evidence exists but no generation provider is configured, the answer endpoint returns `503`; if retrieval finds no evidence, it abstains without calling a model.
-- Conversation history is available through the API, but the frontend has not yet been connected to it.
+- Answer turns are stored as ordered user/assistant messages; the latest 10 prior messages are supplied as conversation context, and conversation access is revalidated by tenant and owner.
 - Audit-event administration and production-scale load testing, deployment hardening, backup/restore validation, and security review remain outstanding.
 - Production-scale load testing, deployment hardening, backup/restore validation, and security review remain outstanding.
 
@@ -46,7 +47,9 @@ The web workspace is available at `http://localhost:3000`; the API is available 
 
 To enable semantic/hybrid retrieval, configure `EMBEDDING_BASE_URL`, `EMBEDDING_MODEL`, and optionally `EMBEDDING_API_KEY` in the API environment. The base URL must be the API prefix ending before `/embeddings` (for example, an OpenAI-compatible service's `/v1` URL). The model must return 384-dimensional vectors. If omitted, lexical search remains available.
 
-To enable grounded answers, configure `GENERATION_BASE_URL`, `GENERATION_MODEL`, and optionally `GENERATION_API_KEY`. The base URL is the API prefix ending before `/chat/completions`. Optional controls are `GENERATION_TIMEOUT_SECONDS` (default 60) and `GENERATION_MAX_OUTPUT_TOKENS` (default 1200). The generation provider is not called when retrieval returns no evidence.
+To enable grounded answers, configure `GENERATION_BASE_URL`, `GENERATION_MODEL`, and optionally `GENERATION_API_KEY`. The base URL is the API prefix ending before `/chat/completions`. Optional controls are `GENERATION_TIMEOUT_SECONDS` (default 60) and `GENERATION_MAX_OUTPUT_TOKENS` (default 1200). The generation provider is not called when retrieval returns no evidence. Conversation turns (including abstentions) are persisted atomically; generation failures do not create partial turns.
+
+To enable reranking, configure `RERANKER_BASE_URL`, `RERANKER_MODEL`, and optionally `RERANKER_API_KEY`. The adapter calls a Cohere-compatible `/rerank` endpoint. If unset or unavailable, hybrid search returns the RRF ranking.
 
 Storage defaults to local filesystem. To use an S3-compatible service, set `STORAGE_BACKEND=s3`, `STORAGE_S3_BUCKET`, and the corresponding endpoint/region/access/secret settings. Retention remains disabled unless `DOCUMENT_RETENTION_DAYS` is explicitly set; orphan deletion is report-only unless `STORAGE_ORPHAN_CLEANUP_ENABLED=true`.
 
