@@ -55,9 +55,7 @@ def evaluate_claim_cases(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
                 ("cited_source_ids", predicted),
                 ("relevant_source_ids", relevant),
             ):
-                if not isinstance(value, list) or not all(
-                    isinstance(item, str) and item for item in value
-                ):
+                if not isinstance(value, list) or not all(isinstance(item, str) and item for item in value):
                     raise ValueError(f"{field_name} must be a list of non-empty strings")
                 if len(value) != len(set(value)):
                     raise ValueError(f"{field_name} must not contain duplicates")
