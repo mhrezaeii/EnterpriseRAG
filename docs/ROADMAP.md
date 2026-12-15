@@ -54,7 +54,7 @@ Status is updated only when the phase exit criteria are met.
 ## Phase 06 — Enterprise security and governance
 **Status: In progress**
 - [x] Authentication, tenant isolation, and collection read/write grants.
-- [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.\n- [ ] Account lifecycle, audit events, secure preview/download, and prompt-injection controls.
+- [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.\n- [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.\n- [ ] Account lifecycle, audit events, secure document preview, and prompt-injection controls.
 
 ## Phase 07 — Frontend
 **Status: Not started**
