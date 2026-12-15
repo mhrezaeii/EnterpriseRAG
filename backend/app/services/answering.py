@@ -25,7 +25,11 @@ class GroundedAnswer:
 
 def build_user_prompt(query: str, evidence: list[EvidenceItem], history: list[dict[str, str]] | None = None) -> str:
     return json.dumps(
-        {"question": query, "conversation_history": history or [], "evidence": json.loads(serialize_evidence(evidence))},
+        {
+            "question": query,
+            "conversation_history": history or [],
+            "evidence": json.loads(serialize_evidence(evidence)),
+        },
         ensure_ascii=False,
     )
 

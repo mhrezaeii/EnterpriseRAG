@@ -34,17 +34,21 @@ async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep
 
     history: list[dict[str, str]] = []
     if payload.conversation_id is not None:
-        conversation = await session.scalar(select(Conversation).where(
-            Conversation.id == payload.conversation_id,
-            Conversation.tenant_id == context.tenant_id,
-            Conversation.user_id == context.user_id,
-        ))
+        conversation = await session.scalar(
+            select(Conversation).where(
+                Conversation.id == payload.conversation_id,
+                Conversation.tenant_id == context.tenant_id,
+                Conversation.user_id == context.user_id,
+            )
+        )
         if conversation is None:
             raise HTTPException(status_code=404, detail="Conversation not found")
         previous_messages = await session.scalars(
             select(ConversationMessage)
-            .where(ConversationMessage.tenant_id == context.tenant_id,
-                   ConversationMessage.conversation_id == conversation.id)
+            .where(
+                ConversationMessage.tenant_id == context.tenant_id,
+                ConversationMessage.conversation_id == conversation.id,
+            )
             .order_by(ConversationMessage.sequence.desc())
             .limit(10)
         )
