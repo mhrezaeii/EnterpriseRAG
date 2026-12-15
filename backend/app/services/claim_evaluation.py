@@ -47,7 +47,7 @@ def evaluate_claim_cases(cases: Sequence[dict[str, Any]]) -> dict[str, Any]:
             if claim_id in seen_claim_ids:
                 raise ValueError(f"Duplicate claim_id in query {query_id}: {claim_id}")
             seen_claim_ids.add(claim_id)
-            if verdict not in VALID_VERDICTS:
+            if not isinstance(verdict, str) or verdict not in VALID_VERDICTS:
                 raise ValueError(f"verdict must be one of {sorted(VALID_VERDICTS)}")
             for field_name, value in (
                 ("cited_source_ids", predicted),
