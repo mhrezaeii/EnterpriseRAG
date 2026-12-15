@@ -54,7 +54,9 @@ Status is updated only when the phase exit criteria are met.
 ## Phase 06 — Enterprise security and governance
 **Status: In progress**
 - [x] Authentication, tenant isolation, and collection read/write grants.
-- [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.\n- [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.\n- [ ] Account lifecycle, audit events, secure document preview, and prompt-injection controls.
+- [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.
+- [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.
+- [ ] Account lifecycle, audit events, secure document preview, and prompt-injection controls.
 
 ## Phase 07 — Frontend
 **Status: Not started**
@@ -71,7 +73,8 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Execute live evaluations against the reviewed corpus and compare retrieval strategies.
 - [x] Add human-reviewed claim-level faithfulness labels, source-overlap metrics, validation, CLI, synthetic contract sample, and annotation protocol; execution against reviewed answers remains pending.
 - [ ] Run citation and abstention evaluation against reviewed answers and review claim-level faithfulness results.
-- [x] Add production configuration guardrails that reject the built-in development JWT secret and secrets shorter than 32 characters, with regression tests.\n- [ ] Security regression suite expansion and load baseline.
+- [x] Add production configuration guardrails that reject the built-in development JWT secret and secrets shorter than 32 characters, with regression tests.
+- [ ] Security regression suite expansion and load baseline.
 
 ## Phase 09 — Production readiness and release
 **Status: Not started**
