@@ -12,6 +12,7 @@ from app.api.dependencies import (
     require_roles,
 )
 from app.db.session import get_session
+from app.models.audit import AuditEvent
 from app.models.identity import Membership
 from app.models.knowledge import Collection, CollectionGrant
 from app.schemas.collection_access import CollectionGrantCreate, CollectionGrantRead
@@ -104,6 +105,20 @@ async def grant_collection_access(
         session.add(grant)
     else:
         grant.permission = payload.permission
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="collection.access_granted",
+            resource_type="collection_grant",
+            resource_id=str(grant.id),
+            details={
+                "collection_id": str(collection_id),
+                "grantee_user_id": str(payload.user_id),
+                "permission": payload.permission,
+            },
+        )
+    )
     await session.commit()
     await session.refresh(grant)
     return grant
@@ -125,6 +140,16 @@ async def revoke_collection_access(
     )
     if grant is None:
         raise HTTPException(status_code=404, detail="Collection grant not found")
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="collection.access_revoked",
+            resource_type="collection_grant",
+            resource_id=str(grant.id),
+            details={"collection_id": str(collection_id), "grantee_user_id": str(user_id)},
+        )
+    )
     await session.delete(grant)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
