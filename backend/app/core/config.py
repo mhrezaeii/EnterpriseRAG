@@ -1,8 +1,11 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+DEFAULT_DEVELOPMENT_SECRET = "local-development-secret-change-before-deploy-32chars"
 
 
 class Settings(BaseSettings):
@@ -13,7 +16,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
     database_url: str = "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
-    secret_key: str = "local-development-secret-change-before-deploy-32chars"
+    secret_key: str = DEFAULT_DEVELOPMENT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     storage_path: str = "/data/documents"
@@ -48,6 +51,15 @@ class Settings(BaseSettings):
     storage_orphan_cleanup_enabled: bool = False
     storage_maintenance_interval_seconds: int = Field(default=3600, ge=1)
     storage_maintenance_batch_size: int = Field(default=100, ge=1)
+
+    @model_validator(mode="after")
+    def validate_production_security(self) -> "Settings":
+        if self.environment.strip().lower() == "production":
+            if self.secret_key == DEFAULT_DEVELOPMENT_SECRET:
+                raise ValueError("SECRET_KEY must be replaced before running in production")
+            if len(self.secret_key) < 32:
+                raise ValueError("SECRET_KEY must contain at least 32 characters in production")
+        return self
 
 
 @lru_cache
