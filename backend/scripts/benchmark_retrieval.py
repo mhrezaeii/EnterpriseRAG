@@ -52,6 +52,8 @@ def validate_dataset(payload: Any) -> list[dict[str, Any]]:
     for index, case in enumerate(payload["cases"]):
         if not isinstance(case, dict):
             raise ValueError(f"cases[{index}] must be an object")
+        if not isinstance(case.get("query_id"), str) or not case["query_id"].strip():
+            raise ValueError(f"cases[{index}].query_id must be a non-empty string")
         if not isinstance(case.get("query"), str) or not case["query"].strip():
             raise ValueError(f"cases[{index}].query must be a non-empty string")
         if not isinstance(case.get("tenant_id"), str):
