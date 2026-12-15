@@ -218,10 +218,16 @@ async def test_postgres_retention_tombstones_old_documents_and_queues_source_del
             document = await session.get(Document, job.document_id)
             document.created_at = datetime.now(timezone.utc) - timedelta(days=10)
             key = f"{tenant_id}/{uuid.uuid4()}.txt"
-            session.add(DocumentVersion(
-                tenant_id=tenant_id, document_id=document.id, version_number=1,
-                source_filename="expired.txt", content_sha256="b" * 64, storage_key=key,
-            ))
+            session.add(
+                DocumentVersion(
+                    tenant_id=tenant_id,
+                    document_id=document.id,
+                    version_number=1,
+                    source_filename="expired.txt",
+                    content_sha256="b" * 64,
+                    storage_key=key,
+                )
+            )
             await session.commit()
             document_id = document.id
         assert await run_retention_once(7, batch_size=10) == 1
@@ -245,11 +251,16 @@ async def test_postgres_orphan_reconciliation_only_enqueues_old_unreferenced_obj
     try:
         async with SessionFactory() as session:
             job = await session.get(IngestionJob, job_ids[0])
-            session.add(DocumentVersion(
-                tenant_id=tenant_id, document_id=job.document_id, version_number=1,
-                source_filename="referenced.txt", content_sha256="c" * 64,
-                storage_key=f"{tenant_id}/referenced.txt",
-            ))
+            session.add(
+                DocumentVersion(
+                    tenant_id=tenant_id,
+                    document_id=job.document_id,
+                    version_number=1,
+                    source_filename="referenced.txt",
+                    content_sha256="c" * 64,
+                    storage_key=f"{tenant_id}/referenced.txt",
+                )
+            )
             await session.commit()
 
         class FakeStorage:
@@ -267,13 +278,20 @@ async def test_postgres_orphan_reconciliation_only_enqueues_old_unreferenced_obj
         assert inspected == 2
         assert candidates == 1
         async with SessionFactory() as session:
-            orphan = await session.scalar(select(StorageDeletion).where(
-                StorageDeletion.tenant_id == tenant_id,
-                StorageDeletion.storage_key == f"{tenant_id}/orphan.txt",
-            ))
+            orphan = await session.scalar(
+                select(StorageDeletion).where(
+                    StorageDeletion.tenant_id == tenant_id,
+                    StorageDeletion.storage_key == f"{tenant_id}/orphan.txt",
+                )
+            )
             assert orphan is not None and orphan.document_id is None and orphan.status == "queued"
-            assert await session.scalar(select(StorageDeletion.id).where(
-                StorageDeletion.storage_key == f"{tenant_id}/referenced.txt"
-            )) is None
+            assert (
+                await session.scalar(
+                    select(StorageDeletion.id).where(
+                        StorageDeletion.storage_key == f"{tenant_id}/referenced.txt"
+                    )
+                )
+                is None
+            )
     finally:
         await cleanup_tenant(tenant_id)

@@ -1,9 +1,21 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, String, Text, UniqueConstraint, func
+
+from sqlalchemy import (
+    CheckConstraint,
+    DateTime,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+    func,
+)
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column
+
 from app.db.base import Base
+
 
 class StorageDeletion(Base):
     __tablename__ = "storage_deletions"
@@ -13,6 +25,7 @@ class StorageDeletion(Base):
         UniqueConstraint("tenant_id", "storage_key", name="uq_storage_deletion_key"),
         Index("ix_storage_deletions_claim", "status", "available_at", "created_at"),
     )
+
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     tenant_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     document_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True), nullable=True)

@@ -95,7 +95,15 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
                     for index, chunk in enumerate(chunks)
                 ]
             )
-            ready = await session.execute(update(Document).where(Document.id == document.id, Document.tenant_id == document.tenant_id, Document.status != "deleted").values(status="ready"))
+            ready = await session.execute(
+                update(Document)
+                .where(
+                    Document.id == document.id,
+                    Document.tenant_id == document.tenant_id,
+                    Document.status != "deleted",
+                )
+                .values(status="ready")
+            )
             if ready.rowcount != 1:
                 await session.rollback()
                 return
@@ -185,16 +193,21 @@ async def process_storage_deletion() -> bool:
             await session.flush()
             if item.document_id is not None:
                 remaining = await session.scalar(
-                    select(StorageDeletion.id).where(
+                    select(StorageDeletion.id)
+                    .where(
                         StorageDeletion.document_id == item.document_id,
                         StorageDeletion.status != "completed",
                         StorageDeletion.id != item.id,
-                    ).limit(1)
+                    )
+                    .limit(1)
                 )
                 if remaining is None:
-                    await session.execute(delete(Document).where(
-                        Document.id == item.document_id, Document.tenant_id == item.tenant_id
-                    ))
+                    await session.execute(
+                        delete(Document).where(
+                            Document.id == item.document_id,
+                            Document.tenant_id == item.tenant_id,
+                        )
+                    )
             await session.commit()
         except Exception as exc:
             await session.rollback()
@@ -233,28 +246,74 @@ async def finalize_deleted_documents() -> None:
 
 async def run_retention_once(retention_days: int, batch_size: int = 100) -> int:
     if retention_days < 1 or batch_size < 1:
-        raise ValueError('retention_days and batch_size must be positive')
+        raise ValueError("retention_days and batch_size must be positive")
     cutoff = datetime.now(timezone.utc) - timedelta(days=retention_days)
     count = 0
     async with SessionFactory() as session:
-        docs = list((await session.scalars(select(Document).where(Document.status != 'deleted', Document.created_at < cutoff).order_by(Document.created_at).with_for_update(skip_locked=True).limit(batch_size))).all())
+        docs = list(
+            (
+                await session.scalars(
+                    select(Document)
+                    .where(Document.status != "deleted", Document.created_at < cutoff)
+                    .order_by(Document.created_at)
+                    .with_for_update(skip_locked=True)
+                    .limit(batch_size)
+                )
+            ).all()
+        )
         for doc in docs:
-            versions = list((await session.scalars(select(DocumentVersion).where(DocumentVersion.tenant_id == doc.tenant_id, DocumentVersion.document_id == doc.id))).all())
+            versions = list(
+                (
+                    await session.scalars(
+                        select(DocumentVersion).where(
+                            DocumentVersion.tenant_id == doc.tenant_id,
+                            DocumentVersion.document_id == doc.id,
+                        )
+                    )
+                ).all()
+            )
             for version in versions:
-                session.add(StorageDeletion(tenant_id=doc.tenant_id, document_id=doc.id, storage_key=version.storage_key))
-            await session.execute(update(IngestionJob).where(IngestionJob.tenant_id == doc.tenant_id, IngestionJob.document_id == doc.id).values(status='failed', error_message='Document expired by retention policy', finished_at=datetime.now(timezone.utc), locked_by=None, locked_until=None))
-            await session.execute(delete(Chunk).where(Chunk.tenant_id == doc.tenant_id, Chunk.document_id == doc.id))
+                session.add(
+                    StorageDeletion(
+                        tenant_id=doc.tenant_id,
+                        document_id=doc.id,
+                        storage_key=version.storage_key,
+                    )
+                )
+            await session.execute(
+                update(IngestionJob)
+                .where(
+                    IngestionJob.tenant_id == doc.tenant_id,
+                    IngestionJob.document_id == doc.id,
+                )
+                .values(
+                    status="failed",
+                    error_message="Document expired by retention policy",
+                    finished_at=datetime.now(timezone.utc),
+                    locked_by=None,
+                    locked_until=None,
+                )
+            )
+            await session.execute(
+                delete(Chunk).where(
+                    Chunk.tenant_id == doc.tenant_id,
+                    Chunk.document_id == doc.id,
+                )
+            )
             if versions:
-                doc.status = 'deleted'
+                doc.status = "deleted"
             else:
                 await session.delete(doc)
             count += 1
         await session.commit()
     return count
 
-async def reconcile_orphaned_objects(*, grace_hours: int, enqueue_deletions: bool, batch_size: int = 100) -> tuple[int, int]:
+
+async def reconcile_orphaned_objects(
+    *, grace_hours: int, enqueue_deletions: bool, batch_size: int = 100
+) -> tuple[int, int]:
     if grace_hours < 1 or batch_size < 1:
-        raise ValueError('grace_hours and batch_size must be positive')
+        raise ValueError("grace_hours and batch_size must be positive")
     cutoff = datetime.now(timezone.utc) - timedelta(hours=grace_hours)
     inspected = candidates = 0
     objects = await asyncio.to_thread(get_storage_adapter().list_objects)
@@ -266,13 +325,21 @@ async def reconcile_orphaned_objects(*, grace_hours: int, enqueue_deletions: boo
         if modified > cutoff:
             continue
         try:
-            tenant_id = uuid.UUID(key.split('/', 1)[0])
+            tenant_id = uuid.UUID(key.split("/", 1)[0])
         except (ValueError, IndexError):
             continue
         inspected += 1
         async with SessionFactory() as session:
-            ref = await session.scalar(select(DocumentVersion.id).where(DocumentVersion.tenant_id == tenant_id, DocumentVersion.storage_key == key).limit(1))
-            queued = await session.scalar(select(StorageDeletion.id).where(StorageDeletion.tenant_id == tenant_id, StorageDeletion.storage_key == key).limit(1))
+            ref = await session.scalar(
+                select(DocumentVersion.id)
+                .where(DocumentVersion.tenant_id == tenant_id, DocumentVersion.storage_key == key)
+                .limit(1)
+            )
+            queued = await session.scalar(
+                select(StorageDeletion.id)
+                .where(StorageDeletion.tenant_id == tenant_id, StorageDeletion.storage_key == key)
+                .limit(1)
+            )
             if ref is not None or queued is not None:
                 continue
             candidates += 1
@@ -282,17 +349,29 @@ async def reconcile_orphaned_objects(*, grace_hours: int, enqueue_deletions: boo
                     await session.commit()
                 except Exception:
                     await session.rollback()
-                    logger.exception('orphan_deletion_enqueue_failed', extra={'storage_key': key})
+                    logger.exception("orphan_deletion_enqueue_failed", extra={"storage_key": key})
     return inspected, candidates
+
 
 async def run_storage_maintenance() -> None:
     if settings.document_retention_days is not None:
         count = await run_retention_once(settings.document_retention_days, settings.storage_maintenance_batch_size)
         if count:
-            logger.info('retention_documents_tombstoned', extra={'count': count})
-    inspected, candidates = await reconcile_orphaned_objects(grace_hours=settings.storage_orphan_grace_hours, enqueue_deletions=settings.storage_orphan_cleanup_enabled, batch_size=settings.storage_maintenance_batch_size)
+            logger.info("retention_documents_tombstoned", extra={"count": count})
+    inspected, candidates = await reconcile_orphaned_objects(
+        grace_hours=settings.storage_orphan_grace_hours,
+        enqueue_deletions=settings.storage_orphan_cleanup_enabled,
+        batch_size=settings.storage_maintenance_batch_size,
+    )
     if inspected or candidates:
-        logger.info('storage_orphan_scan_completed', extra={'inspected': inspected, 'candidates': candidates, 'deletions_enqueued': settings.storage_orphan_cleanup_enabled})
+        logger.info(
+            "storage_orphan_scan_completed",
+            extra={
+                "inspected": inspected,
+                "candidates": candidates,
+                "deletions_enqueued": settings.storage_orphan_cleanup_enabled,
+            },
+        )
 
 
 async def run_worker() -> None:
