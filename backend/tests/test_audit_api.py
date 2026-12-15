@@ -10,6 +10,6 @@ def test_audit_events_endpoint_requires_authentication() -> None:
     assert response.status_code == 401
 
 
-def test_audit_events_rejects_invalid_pagination_without_authentication() -> None:
+def test_audit_events_requires_authentication_before_query_validation() -> None:
     response = client.get("/api/v1/audit-events?limit=0")
-    assert response.status_code == 422
+    assert response.status_code == 401
