@@ -76,9 +76,9 @@ async def remove_member(user_id: uuid.UUID, session: SessionDep, context: AdminD
         raise HTTPException(status_code=403, detail="Only an owner can remove an owner")
     if membership.role == "owner":
         owner_count = await session.scalar(
-            select(func.count()).select_from(Membership).where(
-                Membership.tenant_id == context.tenant_id, Membership.role == "owner"
-            )
+            select(func.count())
+            .select_from(Membership)
+            .where(Membership.tenant_id == context.tenant_id, Membership.role == "owner")
         )
         if owner_count <= 1:
             raise HTTPException(status_code=409, detail="An organization must retain at least one owner")
