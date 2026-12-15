@@ -50,8 +50,6 @@ def evaluate_answer_cases(cases: Sequence[dict[str, object]]) -> dict[str, objec
     return {
         "case_count": count,
         "averaging": "macro",
-        "metrics": {
-            name: round(value / count, 6) for name, value in totals.items()
-        }
+        "metrics": {name: round(value / count, 6) for name, value in totals.items()}
         | {"abstention_accuracy": round(abstention_correct / count, 6)},
     }
