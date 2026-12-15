@@ -42,3 +42,11 @@ def test_search_filters_validate_page_range_and_filter_limits() -> None:
             collection_ids=[uuid.uuid4()],
             filters={"source_filenames": [""]},
         )
+
+
+def test_answer_endpoint_requires_authentication() -> None:
+    response = client.post(
+        "/api/v1/answers",
+        json={"query": "policy", "collection_ids": [str(uuid.uuid4())]},
+    )
+    assert response.status_code == 401
