@@ -69,7 +69,6 @@ def test_validate_dataset_rejects_invalid_cases(payload) -> None:
         validate_dataset(payload)
 
 
-
 @pytest.mark.asyncio
 async def test_validate_case_scope_accepts_only_tenant_owned_collection_and_chunks() -> None:
     tenant_id = uuid.uuid4()
