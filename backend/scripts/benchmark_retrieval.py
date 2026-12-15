@@ -174,7 +174,7 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
         "cases": case_results,
         "limitations": [
             "Vector, hybrid, and reranked strategies are omitted when their providers are not configured.",
-            "Latency excludes embedding time and measures retrieval/reranking calls only.",
+            "Vector latency excludes embedding generation; hybrid and reranked latency includes embedding, lexical/vector retrieval, fusion, and reranking as applicable.",
             "Run against a permission-cleared, representative corpus; synthetic labels are not production evidence.",
             "Results are scoped by the tenant and collection IDs supplied in each case.",
         ],
