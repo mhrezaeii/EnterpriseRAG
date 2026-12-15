@@ -69,7 +69,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Human relevance-labeling protocol and fail-closed tenant/collection validation for benchmark collections and positive chunk labels.
 - [ ] Build a representative, permission-cleared evaluation corpus with human relevance labels.
 - [ ] Execute live evaluations against the reviewed corpus and compare retrieval strategies.
-- [ ] Run citation and abstention evaluation against reviewed answers; add claim-level faithfulness review (citation-set metrics alone do not prove entailment).
+- [x] Add human-reviewed claim-level faithfulness labels, source-overlap metrics, validation, CLI, synthetic contract sample, and annotation protocol; execution against reviewed answers remains pending.
+- [ ] Run citation and abstention evaluation against reviewed answers and review claim-level faithfulness results.
 - [ ] Security regression and load baseline.
 
 ## Phase 09 — Production readiness and release
