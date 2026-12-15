@@ -59,23 +59,23 @@ jobs:
         run: alembic upgrade head
       - name: Start MinIO for S3 integration tests
         run: |
-          docker run --detach --name enterprise-rag-minio --publish 9000:9000 \
-            --env MINIO_ROOT_USER=minioadmin \
-            --env MINIO_ROOT_PASSWORD=minioadmin \
-            quay.io/minio/minio:latest server /data
+          docker run --detach --name enterprise-rag-rustfs --publish 9000:9000 \
+            --env RUSTFS_ACCESS_KEY=testaccesskey \
+            --env RUSTFS_SECRET_KEY=testsecretkey123 \
+            rustfs/rustfs:1.0.7 /data
           for attempt in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:9000/minio/health/ready; then
+            if curl --fail --silent http://127.0.0.1:9000/health; then
               exit 0
             fi
             sleep 2
           done
-          docker logs enterprise-rag-minio
+          docker logs enterprise-rag-rustfs
           exit 1
       - name: Run tests
         env:
           S3_TEST_ENDPOINT_URL: http://127.0.0.1:9000
-          S3_TEST_ACCESS_KEY: minioadmin
-          S3_TEST_SECRET_KEY: minioadmin
+          S3_TEST_ACCESS_KEY: testaccesskey
+          S3_TEST_SECRET_KEY: testsecretkey123
           S3_TEST_BUCKET: enterprise-rag-integration
         run: pytest --cov=app --cov-report=term-missing --cov-report=xml
       - name: Validate Docker Compose configuration

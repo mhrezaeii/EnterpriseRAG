@@ -20,7 +20,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend coverage gate (70% minimum; latest confirmed: 70.56%, 82 tests after Phase 03.3 changes).
 
 ## Phase 03 — Document intelligence
-**Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and MinIO integration are implemented; production load testing remains**
+**Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and RustFS S3 integration are implemented; production load testing remains**
 - [x] Upload validation for PDF, DOCX, XLSX, TXT, and Markdown.
 - [x] Canonical parsing, normalized representation, provenance, and chunking.
 - [x] PostgreSQL-backed durable ingestion queue, retry, lease recovery, and heartbeat.
@@ -33,7 +33,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Optional document retention (disabled unless explicitly configured), tombstoning, ingestion cancellation, and durable source deletion.
 - [x] Local/S3 object listing and grace-period orphan detection with report-only default and opt-in outbox deletion.
 - [x] PostgreSQL integration tests for retention and orphan deletion enqueueing.
-- [x] S3-compatible storage integration test against MinIO in CI (put, head, download, paginated listing, delete).
+- [x] S3-compatible storage integration test against RustFS in CI (put, head, download, paginated listing, delete).
 
 ## Phase 04 — Retrieval engine
 **Status: In progress**
