@@ -56,7 +56,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Authentication, tenant isolation, and collection read/write grants.
 - [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.
 - [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.
-- [ ] Account lifecycle, audit events, secure document preview, and prompt-injection controls.
+- [x] Tenant-scoped audit event storage, migration, admin-only paginated read API, and atomic membership role/removal event recording.\n- [ ] Account lifecycle, secure document preview, and prompt-injection controls.
 
 ## Phase 07 — Frontend
 **Status: Not started**
