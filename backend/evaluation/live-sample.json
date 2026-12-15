@@ -1,0 +1,11 @@
+{
+  "cases": [
+    {
+      "query_id": "synthetic-live-001",
+      "query": "security policy access control",
+      "tenant_id": "00000000-0000-0000-0000-000000000001",
+      "collection_ids": ["00000000-0000-0000-0000-000000000002"],
+      "relevant_chunk_ids": ["00000000-0000-0000-0000-000000000003"]
+    }
+  ]
+}
