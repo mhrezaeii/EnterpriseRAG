@@ -129,5 +129,16 @@ def test_claim_evaluation_rejects_duplicate_query_and_claim_ids() -> None:
             }
         ],
     }
+    valid_case = {
+        "query_id": "q1",
+        "claims": [
+            {
+                "claim_id": "c1",
+                "verdict": "supported",
+                "cited_source_ids": ["S1"],
+                "relevant_source_ids": ["S1"],
+            }
+        ],
+    }
     with pytest.raises(ValueError, match="Duplicate query_id"):
-        evaluate_claim_cases([case, duplicate_query])
+        evaluate_claim_cases([valid_case, duplicate_query])
