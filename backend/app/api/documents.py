@@ -1,11 +1,16 @@
 import asyncio
 import hashlib
+import mimetypes
+import os
+import tempfile
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi.background import BackgroundTask
+from fastapi.responses import FileResponse
 from sqlalchemy import delete, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -141,6 +146,53 @@ async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: Ten
     if job is None:
         raise HTTPException(status_code=404, detail="Ingestion job not found")
     return job
+
+
+
+@router.get("/{document_id}/download")
+async def download_document(document_id: uuid.UUID, session: SessionDep, context: TenantDep):
+    document = await session.scalar(
+        select(Document).where(
+            Document.id == document_id,
+            Document.tenant_id == context.tenant_id,
+            Document.status != "deleted",
+        )
+    )
+    if document is None or not await has_collection_permission(session, context, document.collection_id, "read"):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    version = await session.scalar(
+        select(DocumentVersion)
+        .where(
+            DocumentVersion.document_id == document.id,
+            DocumentVersion.tenant_id == context.tenant_id,
+        )
+        .order_by(DocumentVersion.version_number.desc())
+        .limit(1)
+    )
+    if version is None:
+        raise HTTPException(status_code=404, detail="Document source not found")
+
+    suffix = Path(version.source_filename).suffix
+    handle = tempfile.NamedTemporaryFile(prefix="enterprise-rag-download-", suffix=suffix, delete=False)
+    temporary_path = Path(handle.name)
+    handle.close()
+    try:
+        await asyncio.to_thread(get_storage_adapter().download_to_path, version.storage_key, temporary_path)
+    except FileNotFoundError as exc:
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=404, detail="Document source not found") from exc
+    except Exception as exc:
+        temporary_path.unlink(missing_ok=True)
+        raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable") from exc
+
+    media_type = mimetypes.guess_type(version.source_filename)[0] or "application/octet-stream"
+    return FileResponse(
+        path=temporary_path,
+        media_type=media_type,
+        filename=Path(version.source_filename).name,
+        background=BackgroundTask(os.unlink, temporary_path),
+    )
 
 
 @router.delete("/{document_id}", status_code=status.HTTP_202_ACCEPTED)
