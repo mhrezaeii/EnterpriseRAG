@@ -77,15 +77,26 @@ async def upload_document(
     await asyncio.to_thread(storage.put_bytes, storage_key, content)
     try:
         document = Document(
-            id=document_id, tenant_id=context.tenant_id, collection_id=collection_id,
-            title=Path(filename).stem[:255], status="queued",
+            id=document_id,
+            tenant_id=context.tenant_id,
+            collection_id=collection_id,
+            title=Path(filename).stem[:255],
+            status="queued",
         )
         version = DocumentVersion(
-            id=version_id, tenant_id=context.tenant_id, document_id=document_id, version_number=1,
-            source_filename=filename[:255], content_sha256=digest, storage_key=storage_key,
+            id=version_id,
+            tenant_id=context.tenant_id,
+            document_id=document_id,
+            version_number=1,
+            source_filename=filename[:255],
+            content_sha256=digest,
+            storage_key=storage_key,
         )
         job = IngestionJob(
-            id=job_id, tenant_id=context.tenant_id, document_id=document_id, status="queued",
+            id=job_id,
+            tenant_id=context.tenant_id,
+            document_id=document_id,
+            status="queued",
             max_attempts=settings.ingestion_max_attempts,
         )
         session.add_all([document, version, job])
@@ -158,7 +169,13 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep, context: 
     await session.execute(
         update(IngestionJob)
         .where(IngestionJob.document_id == document.id, IngestionJob.tenant_id == context.tenant_id)
-        .values(status="failed", error_message="Document deleted", finished_at=datetime.now(timezone.utc), locked_by=None, locked_until=None)
+        .values(
+            status="failed",
+            error_message="Document deleted",
+            finished_at=datetime.now(timezone.utc),
+            locked_by=None,
+            locked_until=None,
+        )
     )
     await session.execute(delete(Chunk).where(Chunk.document_id == document.id, Chunk.tenant_id == context.tenant_id))
     await session.execute(

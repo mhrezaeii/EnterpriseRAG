@@ -3,6 +3,14 @@ from app.models.knowledge import Chunk, Collection, CollectionGrant, Document, D
 from app.models.storage import StorageDeletion
 
 __all__ = [
-    "Tenant", "User", "Membership", "Collection", "CollectionGrant", "Document",
-    "DocumentVersion", "IngestionJob", "Chunk", "StorageDeletion",
+    "Tenant",
+    "User",
+    "Membership",
+    "Collection",
+    "CollectionGrant",
+    "Document",
+    "DocumentVersion",
+    "IngestionJob",
+    "Chunk",
+    "StorageDeletion",
 ]

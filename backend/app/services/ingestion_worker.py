@@ -37,7 +37,9 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             )
         )
         if document is None or document.status == "deleted" or version is None:
-            await release_job_after_failure(session, job.id, "Document or document version is missing", worker_id=WORKER_ID)
+            await release_job_after_failure(
+                session, job.id, "Document or document version is missing", worker_id=WORKER_ID
+            )
             return
         try:
             storage = get_storage_adapter()
@@ -72,17 +74,26 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             version.extracted_text = extracted
             version.normalized_content = normalized.to_dict()
             await session.execute(delete(Chunk).where(Chunk.version_id == version.id))
-            session.add_all([
-                Chunk(
-                    tenant_id=document.tenant_id, collection_id=document.collection_id,
-                    document_id=document.id, version_id=version.id, chunk_index=chunk.chunk_index,
-                    content=chunk.text, page_start=chunk.page_start, page_end=chunk.page_end,
-                    section=chunk.section, start_char=chunk.start_char, end_char=chunk.end_char,
-                    embedding=embeddings[index].vector if provider else None,
-                    embedding_model=embeddings[index].model if provider else None,
-                )
-                for index, chunk in enumerate(chunks)
-            ])
+            session.add_all(
+                [
+                    Chunk(
+                        tenant_id=document.tenant_id,
+                        collection_id=document.collection_id,
+                        document_id=document.id,
+                        version_id=version.id,
+                        chunk_index=chunk.chunk_index,
+                        content=chunk.text,
+                        page_start=chunk.page_start,
+                        page_end=chunk.page_end,
+                        section=chunk.section,
+                        start_char=chunk.start_char,
+                        end_char=chunk.end_char,
+                        embedding=embeddings[index].vector if provider else None,
+                        embedding_model=embeddings[index].model if provider else None,
+                    )
+                    for index, chunk in enumerate(chunks)
+                ]
+            )
             document.status = "ready"
             await session.flush()
             lease_result = await session.execute(
@@ -104,8 +115,11 @@ async def process_job(job_id: str, lease_lost: asyncio.Event | None = None) -> N
             await session.rollback()
             logger.exception("ingestion_job_failed", extra={"job_id": job_id, "worker_id": WORKER_ID})
             await release_job_after_failure(
-                session, uuid.UUID(job_id), str(exc),
-                base_seconds=settings.ingestion_retry_base_seconds, worker_id=WORKER_ID,
+                session,
+                uuid.UUID(job_id),
+                str(exc),
+                base_seconds=settings.ingestion_retry_base_seconds,
+                worker_id=WORKER_ID,
             )
 
 
@@ -133,7 +147,8 @@ async def maintain_job_lease(job_id: str, stop_event: asyncio.Event, lease_lost:
 
 async def process_storage_deletion() -> bool:
     async with SessionFactory() as session:
-        result = await session.execute(text("""
+        result = await session.execute(
+            text("""
             WITH candidate AS (
                 SELECT id FROM storage_deletions
                 WHERE (status = 'queued' AND available_at <= now())
@@ -146,7 +161,9 @@ async def process_storage_deletion() -> bool:
                 locked_by = :worker_id, locked_until = now() + interval '2 minutes'
             FROM candidate WHERE item.id = candidate.id
             RETURNING item.id
-        """), {"worker_id": WORKER_ID})
+        """),
+            {"worker_id": WORKER_ID},
+        )
         deletion_id = result.scalar_one_or_none()
         await session.commit()
     if deletion_id is None:
@@ -164,14 +181,18 @@ async def process_storage_deletion() -> bool:
             item.locked_until = None
             await session.flush()
             remaining = await session.scalar(
-                select(StorageDeletion.id).where(
+                select(StorageDeletion.id)
+                .where(
                     StorageDeletion.document_id == item.document_id,
                     StorageDeletion.status != "completed",
                     StorageDeletion.id != item.id,
-                ).limit(1)
+                )
+                .limit(1)
             )
             if remaining is None:
-                await session.execute(delete(Document).where(Document.id == item.document_id, Document.tenant_id == item.tenant_id))
+                await session.execute(
+                    delete(Document).where(Document.id == item.document_id, Document.tenant_id == item.tenant_id)
+                )
             await session.commit()
         except Exception as exc:
             await session.rollback()
