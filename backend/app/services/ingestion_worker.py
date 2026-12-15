@@ -210,6 +210,23 @@ async def process_storage_deletion() -> bool:
     return True
 
 
+async def finalize_deleted_documents() -> None:
+    """Finish tombstones left behind by concurrent deletion workers or a prior crash."""
+    async with SessionFactory() as session:
+        await session.execute(text("""
+            DELETE FROM documents AS document
+            WHERE document.status = 'deleted'
+              AND NOT EXISTS (
+                  SELECT 1
+                  FROM storage_deletions AS deletion
+                  WHERE deletion.tenant_id = document.tenant_id
+                    AND deletion.document_id = document.id
+                    AND deletion.status <> 'completed'
+              )
+        """))
+        await session.commit()
+
+
 async def run_worker() -> None:
     logger.info("ingestion_worker_started", extra={"worker_id": WORKER_ID})
     try:
@@ -217,6 +234,7 @@ async def run_worker() -> None:
             try:
                 if await process_storage_deletion():
                     continue
+                await finalize_deleted_documents()
                 async with SessionFactory() as session:
                     job_id = await claim_next_job(session, WORKER_ID, settings.ingestion_lease_seconds)
                 if job_id is None:

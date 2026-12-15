@@ -2,7 +2,7 @@ import asyncio
 import uuid
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import delete, select, text
 
 from app.db.session import SessionFactory, engine
 from app.models.identity import Tenant
@@ -51,6 +51,7 @@ async def seed_jobs(count: int) -> tuple[uuid.UUID, list[uuid.UUID]]:
 
 async def cleanup_tenant(tenant_id: uuid.UUID) -> None:
     async with SessionFactory() as session:
+        await session.execute(delete(StorageDeletion).where(StorageDeletion.tenant_id == tenant_id))
         await session.execute(text("DELETE FROM tenants WHERE id = :tenant_id"), {"tenant_id": tenant_id})
         await session.commit()
 
@@ -166,5 +167,39 @@ async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(mon
             deletion = await session.scalar(select(StorageDeletion).where(StorageDeletion.document_id == document_id))
             assert deletion is not None
             assert deletion.status == "completed"
+    finally:
+        await cleanup_tenant(tenant_id)
+
+
+
+@pytest.mark.asyncio
+async def test_postgres_stale_failure_handler_cannot_resurrect_deleted_document() -> None:
+    tenant_id, job_ids = await seed_jobs(1)
+    try:
+        async with SessionFactory() as session:
+            job = await session.get(IngestionJob, job_ids[0])
+            claimed = await claim_next_job(session, "stale-worker", 60)
+            assert claimed == str(job_ids[0])
+            await session.execute(
+                text("UPDATE documents SET status = 'deleted' WHERE id = :document_id"),
+                {"document_id": job.document_id},
+            )
+            await session.execute(
+                text("UPDATE ingestion_jobs SET status = 'failed', locked_by = NULL, locked_until = NULL WHERE id = :job_id"),
+                {"job_id": job_ids[0]},
+            )
+            await session.commit()
+
+        async with SessionFactory() as session:
+            await release_job_after_failure(
+                session,
+                job_ids[0],
+                "late parser failure",
+                worker_id="stale-worker",
+            )
+            document = await session.get(Document, job.document_id)
+            current_job = await session.get(IngestionJob, job_ids[0])
+            assert document is not None and document.status == "deleted"
+            assert current_job is not None and current_job.status == "failed"
     finally:
         await cleanup_tenant(tenant_id)

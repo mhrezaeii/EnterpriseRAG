@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 
@@ -43,6 +43,7 @@ async def claim_next_job(session: AsyncSession, worker_id: str, lease_seconds: i
             FROM exhausted
             WHERE documents.tenant_id = exhausted.tenant_id
               AND documents.id = exhausted.document_id
+              AND documents.status <> 'deleted'
             """
         )
     )
@@ -79,6 +80,7 @@ async def claim_next_job(session: AsyncSession, worker_id: str, lease_seconds: i
     return str(job_id) if job_id is not None else None
 
 
+
 async def release_job_after_failure(
     session: AsyncSession,
     job_id,
@@ -93,22 +95,40 @@ async def release_job_after_failure(
     job = await session.get(IngestionJob, job_id)
     if job is None or job.status != "processing" or job.locked_by != worker_id:
         return
-    job.error_message = error[:2000]
-    job.locked_by = None
-    job.locked_until = None
-    document = await session.get(Document, job.document_id)
-    if job.attempts >= job.max_attempts:
-        job.status = "failed"
-        job.finished_at = datetime.now(timezone.utc)
-        if document is not None:
-            document.status = "failed"
-    else:
-        job.status = "queued"
-        job.available_at = datetime.now(timezone.utc) + timedelta(
+
+    now = datetime.now(timezone.utc)
+    exhausted = job.attempts >= job.max_attempts
+    values = {
+        "status": "failed" if exhausted else "queued",
+        "error_message": error[:2000],
+        "locked_by": None,
+        "locked_until": None,
+        "finished_at": now if exhausted else None,
+    }
+    if not exhausted:
+        values["available_at"] = now + timedelta(
             seconds=retry_delay_seconds(job.attempts, base_seconds=base_seconds, max_seconds=max_seconds)
         )
-        if document is not None:
-            document.status = "queued"
+
+    result = await session.execute(
+        update(IngestionJob)
+        .where(
+            IngestionJob.id == job_id,
+            IngestionJob.status == "processing",
+            IngestionJob.locked_by == worker_id,
+        )
+        .values(**values)
+    )
+    if result.rowcount == 1:
+        await session.execute(
+            update(Document)
+            .where(
+                Document.id == job.document_id,
+                Document.tenant_id == job.tenant_id,
+                Document.status != "deleted",
+            )
+            .values(status="failed" if exhausted else "queued")
+        )
     await session.commit()
 
 
