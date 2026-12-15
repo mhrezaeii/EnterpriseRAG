@@ -21,6 +21,6 @@ The report macro-averages citation precision, recall, F1, and abstention accurac
 
 ## Interpretation and limitations
 
-Citation-set metrics assess whether the answer selected relevant sources. They do not prove that each factual claim is entailed by its cited source. Faithfulness still requires claim-level human review or a separately validated entailment evaluation. Empty predicted/relevant citation sets score zero for citation precision, recall, and F1; abstention is evaluated independently.
+Citation-set metrics assess whether the answer selected relevant sources. They do not prove that each factual claim is entailed by its cited source. Faithfulness still requires claim-level human review or a separately validated entailment evaluation. The human-review protocol and aggregation CLI are documented in `claim-evaluation-guide.md` and `scripts/evaluate_claims.py`. Empty predicted/relevant citation sets score zero for citation precision, recall, and F1; abstention is evaluated independently.
 
 Only use permission-cleared data. Store identifiers and labels, not document contents, personal data, or production secrets.
