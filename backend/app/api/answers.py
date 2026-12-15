@@ -8,7 +8,6 @@ from app.api.dependencies import TenantContext, get_tenant_context
 from app.api.search import search as execute_search
 from app.db.session import get_session
 from app.schemas.answers import AnswerCitation, AnswerRequest, AnswerResponse
-from app.schemas.search import SearchRequest
 from app.services.answering import SYSTEM_PROMPT, build_user_prompt, parse_grounded_output
 from app.services.evidence import assemble_evidence
 from app.services.generation_factory import get_generation_provider
