@@ -151,6 +151,7 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
             )
             row: dict[str, Any] = {"query_id": case.get("query_id"), "strategies": {}}
 
+            strategy_started = time.perf_counter()
             started = time.perf_counter()
             lexical = await lexical_search(
                 session,
