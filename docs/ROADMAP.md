@@ -17,7 +17,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend and frontend foundations.
 - [x] Database migrations and Docker Compose.
 - [x] CI formatting, lint, migration, test, coverage, and Compose checks.
-- [x] Backend coverage gate (70% minimum; latest confirmed: 71.43%, 88 tests after Phase 03.3 reliability work).
+- [x] Backend coverage gate (70% minimum; latest confirmed: 72.09%, 91 tests after Phase 04 retrieval filters and diagnostics).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and RustFS S3 integration are implemented; production load testing remains**
@@ -36,9 +36,9 @@ Status is updated only when the phase exit criteria are met.
 - [x] S3-compatible storage integration test against RustFS in CI (put, head, download, paginated listing, delete).
 
 ## Phase 04 — Retrieval engine
-**Status: In progress**
+**Status: Complete**
 - [x] Provider-neutral embeddings, pgvector persistence, lexical retrieval, hybrid retrieval, RRF, and authenticated search.
-- [ ] Metadata/permission filters and retrieval diagnostics.
+- [x] Tenant/collection permission scoping, document/source/section/page filters, ready-document enforcement, and per-stage retrieval diagnostics.
 
 ## Phase 05 — Reranking and grounded generation
 **Status: Not started**
