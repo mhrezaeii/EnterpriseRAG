@@ -12,10 +12,12 @@ from app.models.knowledge import Collection
 from app.schemas.search import SearchDiagnostics, SearchHit, SearchRequest, SearchResponse
 from app.services.embedding_factory import get_embedding_provider
 from app.services.embeddings import validate_embedding
+from app.services.reranker_factory import get_reranker
 from app.services.retrieval import (
     RetrievalFilters,
     lexical_search,
     reciprocal_rank_fusion,
+    rerank_chunks,
     vector_search,
 )
 
@@ -81,10 +83,10 @@ async def search(payload: SearchRequest, session: SessionDep, context: TenantDep
     lexical_ms = (perf_counter() - lexical_started) * 1000
 
     provider = get_embedding_provider()
-    embedding_ms = vector_ms = fusion_ms = 0.0
+    embedding_ms = vector_ms = fusion_ms = rerank_ms = 0.0
     vector = []
     if provider is None:
-        results = lexical[: payload.limit]
+        candidates = lexical
         mode = "lexical"
     else:
         try:
@@ -105,7 +107,7 @@ async def search(payload: SearchRequest, session: SessionDep, context: TenantDep
             vector_ms = (perf_counter() - vector_started) * 1000
 
             fusion_started = perf_counter()
-            results = reciprocal_rank_fusion(vector, lexical, limit=payload.limit)
+            candidates = reciprocal_rank_fusion(vector, lexical, limit=payload.limit * 3)
             fusion_ms = (perf_counter() - fusion_started) * 1000
             mode = "hybrid"
         except Exception as exc:
@@ -118,6 +120,31 @@ async def search(payload: SearchRequest, session: SessionDep, context: TenantDep
                 status_code=503, detail="Embedding provider is unavailable or returned invalid data"
             ) from exc
 
+    results = candidates[: payload.limit]
+    reranked = False
+    try:
+        reranker = get_reranker()
+        if reranker is not None and candidates:
+            rerank_started = perf_counter()
+            ranked = await reranker.rerank(
+                query=payload.query,
+                documents=[item.content for item in candidates],
+                top_n=payload.limit,
+            )
+            rerank_ms = (perf_counter() - rerank_started) * 1000
+            if ranked:
+                results = rerank_chunks(candidates, [item.index for item in ranked], payload.limit)
+                reranked = bool(results)
+    except Exception:
+        # Reranking is an optional quality layer; preserve the retrieval/RRF result on failure.
+        logger.warning(
+            "reranker_failed_using_retrieval_fallback",
+            extra={"candidate_count": len(candidates)},
+            exc_info=True,
+        )
+        results = candidates[: payload.limit]
+        reranked = False
+
     total_ms = (perf_counter() - started) * 1000
     diagnostics = SearchDiagnostics(
         total_ms=round(total_ms, 3),
@@ -125,6 +152,8 @@ async def search(payload: SearchRequest, session: SessionDep, context: TenantDep
         embedding_ms=round(embedding_ms, 3),
         vector_ms=round(vector_ms, 3),
         fusion_ms=round(fusion_ms, 3),
+        rerank_ms=round(rerank_ms, 3),
+        reranked=reranked,
         lexical_candidates=len(lexical),
         vector_candidates=len(vector),
         returned=len(results),
@@ -140,6 +169,8 @@ async def search(payload: SearchRequest, session: SessionDep, context: TenantDep
             "embedding_ms": diagnostics.embedding_ms,
             "vector_ms": diagnostics.vector_ms,
             "fusion_ms": diagnostics.fusion_ms,
+            "rerank_ms": diagnostics.rerank_ms,
+            "reranked": diagnostics.reranked,
             "lexical_candidates": diagnostics.lexical_candidates,
             "vector_candidates": diagnostics.vector_candidates,
             "returned": diagnostics.returned,
