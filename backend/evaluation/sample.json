@@ -1,0 +1,14 @@
+{
+  "cases": [
+    {
+      "query_id": "synthetic-policy-001",
+      "retrieved_chunk_ids": ["chunk-a", "chunk-b", "chunk-c"],
+      "relevant_chunk_ids": ["chunk-a", "chunk-c"]
+    },
+    {
+      "query_id": "synthetic-policy-002",
+      "retrieved_chunk_ids": ["chunk-x", "chunk-y"],
+      "relevant_chunk_ids": ["chunk-y"]
+    }
+  ]
+}
