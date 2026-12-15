@@ -17,7 +17,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend and frontend foundations.
 - [x] Database migrations and Docker Compose.
 - [x] CI formatting, lint, migration, test, coverage, and Compose checks.
-- [x] Backend coverage gate (70% minimum; latest confirmed: 70.56%, 82 tests after Phase 03.3 changes).
+- [x] Backend coverage gate (70% minimum; latest confirmed: 71.43%, 88 tests after Phase 03.3 reliability work).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and RustFS S3 integration are implemented; production load testing remains**
