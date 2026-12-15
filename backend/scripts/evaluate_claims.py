@@ -9,7 +9,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description="Aggregate human-reviewed claim-level faithfulness labels."
     )
-    parser.add_argument("dataset", type=Path, help="JSON file containing a top-level 'cases' array")
+    parser.add_argument(
+        "dataset",
+        type=Path,
+        help="JSON file containing a top-level 'cases' array",
+    )
     args = parser.parse_args()
 
     try:
