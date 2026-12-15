@@ -1,6 +1,7 @@
 from functools import lru_cache
 from typing import Literal
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -33,6 +34,11 @@ class Settings(BaseSettings):
     ingestion_retry_base_seconds: int = 5
     ingestion_max_attempts: int = 5
     storage_deletion_retry_seconds: int = 30
+    document_retention_days: int | None = Field(default=None, ge=1)
+    storage_orphan_grace_hours: int = Field(default=24, ge=1)
+    storage_orphan_cleanup_enabled: bool = False
+    storage_maintenance_interval_seconds: int = Field(default=3600, ge=1)
+    storage_maintenance_batch_size: int = Field(default=100, ge=1)
 
 
 @lru_cache

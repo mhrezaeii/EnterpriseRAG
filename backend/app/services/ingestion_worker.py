@@ -376,7 +376,7 @@ async def run_storage_maintenance() -> None:
 
 async def run_worker() -> None:
     logger.info("ingestion_worker_started", extra={"worker_id": WORKER_ID})
-    last_maintenance = 0.0
+    last_maintenance = time.monotonic() - settings.storage_maintenance_interval_seconds
     try:
         while True:
             try:

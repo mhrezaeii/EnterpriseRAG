@@ -293,3 +293,73 @@ async def test_postgres_orphan_reconciliation_only_enqueues_old_unreferenced_obj
             )
     finally:
         await cleanup_tenant(tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_postgres_concurrent_document_deletion_and_stale_ingestion_failure(monkeypatch) -> None:
+    from app.services import ingestion_worker
+
+    tenant_id, job_ids = await seed_jobs(1)
+    key = f"{tenant_id}/{uuid.uuid4()}.txt"
+    try:
+        async with SessionFactory() as session:
+            job = await session.get(IngestionJob, job_ids[0])
+            document_id = job.document_id
+            session.add(
+                DocumentVersion(
+                    tenant_id=tenant_id,
+                    document_id=document_id,
+                    version_number=1,
+                    source_filename="racing.txt",
+                    content_sha256="d" * 64,
+                    storage_key=key,
+                )
+            )
+            session.add(
+                StorageDeletion(
+                    tenant_id=tenant_id,
+                    document_id=document_id,
+                    storage_key=key,
+                )
+            )
+            await session.flush()
+            await session.execute(
+                text("UPDATE documents SET status = 'deleted' WHERE id = :id"),
+                {"id": document_id},
+            )
+            await session.execute(
+                text(
+                    "UPDATE ingestion_jobs SET status = 'processing', attempts = 1, locked_by = 'late-worker', "
+                    "locked_until = now() + interval '1 minute' WHERE id = :id"
+                ),
+                {"id": job_ids[0]},
+            )
+            await session.commit()
+
+        class FakeStorage:
+            def delete(self, storage_key: str) -> None:
+                assert storage_key == key
+
+        monkeypatch.setattr(ingestion_worker, "get_storage_adapter", lambda: FakeStorage())
+
+        async def stale_failure() -> None:
+            async with SessionFactory() as session:
+                await release_job_after_failure(
+                    session,
+                    job_ids[0],
+                    "late failure racing with deletion",
+                    worker_id="late-worker",
+                )
+
+        await asyncio.gather(stale_failure(), ingestion_worker.process_storage_deletion())
+        async with SessionFactory() as session:
+            assert await session.get(Document, document_id) is None
+            deletion = await session.scalar(
+                select(StorageDeletion).where(
+                    StorageDeletion.tenant_id == tenant_id,
+                    StorageDeletion.storage_key == key,
+                )
+            )
+            assert deletion is not None and deletion.status == "completed"
+    finally:
+        await cleanup_tenant(tenant_id)

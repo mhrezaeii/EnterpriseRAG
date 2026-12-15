@@ -57,7 +57,26 @@ jobs:
         run: alembic upgrade head --sql > /tmp/enterprise-rag-migrations.sql
       - name: Apply migrations to PostgreSQL
         run: alembic upgrade head
+      - name: Start MinIO for S3 integration tests
+        run: |
+          docker run --detach --name enterprise-rag-minio --publish 9000:9000 \
+            --env MINIO_ROOT_USER=minioadmin \
+            --env MINIO_ROOT_PASSWORD=minioadmin \
+            minio/minio:latest server /data
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:9000/minio/health/ready; then
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs enterprise-rag-minio
+          exit 1
       - name: Run tests
+        env:
+          S3_TEST_ENDPOINT_URL: http://127.0.0.1:9000
+          S3_TEST_ACCESS_KEY: minioadmin
+          S3_TEST_SECRET_KEY: minioadmin
+          S3_TEST_BUCKET: enterprise-rag-integration
         run: pytest --cov=app --cov-report=term-missing --cov-report=xml
       - name: Validate Docker Compose configuration
         working-directory: .
@@ -72,4 +91,6 @@ jobs:
       - name: Stop Compose stack
         if: always()
         working-directory: .
-        run: docker compose down --volumes --remove-orphans
+        run: |
+          docker compose down --volumes --remove-orphans
+          docker rm --force enterprise-rag-minio 2>/dev/null || true

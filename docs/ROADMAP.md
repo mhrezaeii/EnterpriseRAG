@@ -20,7 +20,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend coverage gate (70% minimum; latest confirmed: 70.56%, 82 tests after Phase 03.3 changes).
 
 ## Phase 03 — Document intelligence
-**Status: In progress — retention and orphan cleanup implemented; stress/crash and S3 service verification pending**
+**Status: In progress — retention, orphan reconciliation, deletion crash recovery, concurrency, and MinIO integration are implemented; production load testing remains**
 - [x] Upload validation for PDF, DOCX, XLSX, TXT, and Markdown.
 - [x] Canonical parsing, normalized representation, provenance, and chunking.
 - [x] PostgreSQL-backed durable ingestion queue, retry, lease recovery, and heartbeat.
@@ -29,11 +29,11 @@ Status is updated only when the phase exit criteria are met.
 - [x] S3-compatible object storage adapter (endpoint, bucket, region, and credentials configurable).
 - [x] Durable deletion outbox; document deletion tombstones immediately, removes chunks/metadata transactionally, and asynchronously deletes source objects with retry.
 - [x] PostgreSQL integration tests for deletion outbox execution, source-object removal, tombstone cleanup, and stale failure-handler protection.
-- [ ] Stress tests for concurrent delete/ingest races and deletion-worker crash recovery.
+- [x] PostgreSQL concurrency tests for parallel deletion workers, concurrent stale-ingestion failure vs. document deletion, expired deletion leases, and idempotent retry after object deletion.
 - [x] Optional document retention (disabled unless explicitly configured), tombstoning, ingestion cancellation, and durable source deletion.
 - [x] Local/S3 object listing and grace-period orphan detection with report-only default and opt-in outbox deletion.
 - [x] PostgreSQL integration tests for retention and orphan deletion enqueueing.
-- [ ] Production object-storage compatibility tests against a real S3-compatible service.
+- [x] S3-compatible storage integration test against MinIO in CI (put, head, download, paginated listing, delete).
 
 ## Phase 04 — Retrieval engine
 **Status: In progress**
