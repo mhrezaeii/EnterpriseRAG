@@ -148,7 +148,6 @@ async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: Ten
     return job
 
 
-
 @router.get("/{document_id}/download")
 async def download_document(document_id: uuid.UUID, session: SessionDep, context: TenantDep):
     document = await session.scalar(
