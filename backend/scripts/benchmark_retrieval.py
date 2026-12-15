@@ -81,6 +81,7 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
 
     async with SessionFactory() as session:
         for case in cases:
+            strategy_started = time.perf_counter()
             tenant_id = uuid.UUID(case["tenant_id"])
             collection_ids = [uuid.UUID(value) for value in case["collection_ids"]]
             query = case["query"]
@@ -124,9 +125,8 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
                     "latency_ms": round(vector_elapsed, 3),
                 }
 
-                fused_started = time.perf_counter()
                 fused = reciprocal_rank_fusion(vector, lexical, limit=limit)
-                fused_elapsed = (time.perf_counter() - fused_started) * 1000
+                fused_elapsed = (time.perf_counter() - strategy_started) * 1000
                 strategies["hybrid_rrf"].append(
                     {"retrieved_chunk_ids": [str(item.chunk_id) for item in fused], "relevant_chunk_ids": relevant}
                 )
@@ -137,14 +137,13 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
                 }
 
                 if reranker is not None:
-                    rerank_started = time.perf_counter()
                     ranked = await reranker.rerank(
                         query=query,
                         documents=[item.content for item in fused],
                         top_n=limit,
                     )
                     reranked = rerank_chunks(fused, [item.index for item in ranked], limit) if ranked else fused[:limit]
-                    rerank_elapsed = (time.perf_counter() - rerank_started) * 1000
+                    rerank_elapsed = (time.perf_counter() - strategy_started) * 1000
                     strategies["hybrid_reranked"].append(
                         {
                             "retrieved_chunk_ids": [str(item.chunk_id) for item in reranked],
