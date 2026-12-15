@@ -61,7 +61,7 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Authentication, collection/document management, upload status, search/answer UI, citations, history, and admin views.
 
 ## Phase 08 — Evaluation and testing
-**Status: In progress — offline retrieval metric evaluator and synthetic contract sample implemented; reviewed corpus and live-system evaluation remain**
+**Status: In progress — offline retrieval and answer metrics plus live benchmark tooling implemented; reviewed corpus and measured evaluation remain**
 - [x] Offline Precision@K, Recall@K, MRR@K, and binary NDCG@K calculations with macro-averaged reporting.
 - [x] JSON dataset contract, retrieval CLI runner, synthetic sample, and unit tests.
 - [x] Citation precision/recall/F1 and abstention accuracy metrics, answer-evaluation CLI, synthetic contract sample, and unit tests.
