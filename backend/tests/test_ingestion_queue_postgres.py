@@ -204,3 +204,76 @@ async def test_postgres_stale_failure_handler_cannot_resurrect_deleted_document(
             assert current_job is not None and current_job.status == "failed"
     finally:
         await cleanup_tenant(tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_postgres_retention_tombstones_old_documents_and_queues_source_deletion() -> None:
+    from datetime import datetime, timedelta, timezone
+    from app.services.ingestion_worker import run_retention_once
+
+    tenant_id, job_ids = await seed_jobs(1)
+    try:
+        async with SessionFactory() as session:
+            job = await session.get(IngestionJob, job_ids[0])
+            document = await session.get(Document, job.document_id)
+            document.created_at = datetime.now(timezone.utc) - timedelta(days=10)
+            key = f"{tenant_id}/{uuid.uuid4()}.txt"
+            session.add(DocumentVersion(
+                tenant_id=tenant_id, document_id=document.id, version_number=1,
+                source_filename="expired.txt", content_sha256="b" * 64, storage_key=key,
+            ))
+            await session.commit()
+            document_id = document.id
+        assert await run_retention_once(7, batch_size=10) == 1
+        async with SessionFactory() as session:
+            document = await session.get(Document, document_id)
+            job = await session.get(IngestionJob, job_ids[0])
+            deletion = await session.scalar(select(StorageDeletion).where(StorageDeletion.document_id == document_id))
+            assert document is not None and document.status == "deleted"
+            assert job is not None and job.status == "failed"
+            assert deletion is not None and deletion.status == "queued"
+    finally:
+        await cleanup_tenant(tenant_id)
+
+
+@pytest.mark.asyncio
+async def test_postgres_orphan_reconciliation_only_enqueues_old_unreferenced_objects(monkeypatch) -> None:
+    from datetime import datetime, timedelta, timezone
+    from app.services import ingestion_worker
+
+    tenant_id, job_ids = await seed_jobs(1)
+    try:
+        async with SessionFactory() as session:
+            job = await session.get(IngestionJob, job_ids[0])
+            session.add(DocumentVersion(
+                tenant_id=tenant_id, document_id=job.document_id, version_number=1,
+                source_filename="referenced.txt", content_sha256="c" * 64,
+                storage_key=f"{tenant_id}/referenced.txt",
+            ))
+            await session.commit()
+
+        class FakeStorage:
+            def list_objects(self):
+                return [
+                    (f"{tenant_id}/orphan.txt", datetime.now(timezone.utc) - timedelta(days=2)),
+                    (f"{tenant_id}/referenced.txt", datetime.now(timezone.utc) - timedelta(days=2)),
+                    (f"{tenant_id}/recent.txt", datetime.now(timezone.utc)),
+                ]
+
+        monkeypatch.setattr(ingestion_worker, "get_storage_adapter", lambda: FakeStorage())
+        inspected, candidates = await ingestion_worker.reconcile_orphaned_objects(
+            grace_hours=24, enqueue_deletions=True, batch_size=20
+        )
+        assert inspected == 2
+        assert candidates == 1
+        async with SessionFactory() as session:
+            orphan = await session.scalar(select(StorageDeletion).where(
+                StorageDeletion.tenant_id == tenant_id,
+                StorageDeletion.storage_key == f"{tenant_id}/orphan.txt",
+            ))
+            assert orphan is not None and orphan.document_id is None and orphan.status == "queued"
+            assert await session.scalar(select(StorageDeletion.id).where(
+                StorageDeletion.storage_key == f"{tenant_id}/referenced.txt"
+            )) is None
+    finally:
+        await cleanup_tenant(tenant_id)

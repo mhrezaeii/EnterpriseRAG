@@ -20,7 +20,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend coverage gate (70% minimum; latest confirmed: 70.56%, 82 tests after Phase 03.3 changes).
 
 ## Phase 03 — Document intelligence
-**Status: In progress — durable ingestion and storage lifecycle foundations implemented; acceptance verification pending**
+**Status: In progress — retention and orphan cleanup implemented; stress/crash and S3 service verification pending**
 - [x] Upload validation for PDF, DOCX, XLSX, TXT, and Markdown.
 - [x] Canonical parsing, normalized representation, provenance, and chunking.
 - [x] PostgreSQL-backed durable ingestion queue, retry, lease recovery, and heartbeat.
@@ -30,7 +30,9 @@ Status is updated only when the phase exit criteria are met.
 - [x] Durable deletion outbox; document deletion tombstones immediately, removes chunks/metadata transactionally, and asynchronously deletes source objects with retry.
 - [x] PostgreSQL integration tests for deletion outbox execution, source-object removal, tombstone cleanup, and stale failure-handler protection.
 - [ ] Stress tests for concurrent delete/ingest races and deletion-worker crash recovery.
-- [ ] Retention policies and scheduled cleanup of orphaned objects.
+- [x] Optional document retention (disabled unless explicitly configured), tombstoning, ingestion cancellation, and durable source deletion.
+- [x] Local/S3 object listing and grace-period orphan detection with report-only default and opt-in outbox deletion.
+- [x] PostgreSQL integration tests for retention and orphan deletion enqueueing.
 - [ ] Production object-storage compatibility tests against a real S3-compatible service.
 
 ## Phase 04 — Retrieval engine

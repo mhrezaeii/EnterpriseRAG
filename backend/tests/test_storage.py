@@ -27,3 +27,14 @@ def test_storage_key_rejects_traversal(key: str) -> None:
 
 def test_storage_key_accepts_tenant_scoped_key() -> None:
     assert validate_storage_key("tenant-id/version-id.pdf") == "tenant-id/version-id.pdf"
+
+
+def test_local_storage_lists_objects_with_utc_mtime(tmp_path: Path) -> None:
+    from datetime import timezone
+
+    storage = LocalStorageAdapter(tmp_path)
+    storage.put_bytes("tenant-a/version.txt", b"content")
+    objects = storage.list_objects()
+    assert len(objects) == 1
+    assert objects[0][0] == "tenant-a/version.txt"
+    assert objects[0][1].tzinfo == timezone.utc
