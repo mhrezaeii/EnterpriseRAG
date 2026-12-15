@@ -66,6 +66,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] JSON dataset contract, retrieval CLI runner, synthetic sample, and unit tests.
 - [x] Citation precision/recall/F1 and abstention accuracy metrics, answer-evaluation CLI, synthetic contract sample, and unit tests.
 - [x] Live PostgreSQL/pgvector benchmark runner for lexical, vector, hybrid RRF, and configured reranking, including ranking metrics and latency summaries.
+- [x] Human relevance-labeling protocol and fail-closed tenant/collection validation for benchmark collections and positive chunk labels.
 - [ ] Build a representative, permission-cleared evaluation corpus with human relevance labels.
 - [ ] Execute live evaluations against the reviewed corpus and compare retrieval strategies.
 - [ ] Run citation and abstention evaluation against reviewed answers; add claim-level faithfulness review (citation-set metrics alone do not prove entailment).
