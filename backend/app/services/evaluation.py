@@ -34,10 +34,7 @@ def retrieval_metrics(
         (1.0 / rank for rank, is_relevant in enumerate(hits, start=1) if is_relevant),
         0.0,
     )
-    dcg = sum(
-        gain / math.log2(rank + 1)
-        for rank, gain in enumerate(hits, start=1)
-    )
+    dcg = sum(gain / math.log2(rank + 1) for rank, gain in enumerate(hits, start=1))
     ideal_hits = min(len(relevant), k)
     ideal_dcg = sum(1.0 / math.log2(rank + 1) for rank in range(1, ideal_hits + 1))
     ndcg = dcg / ideal_dcg if ideal_dcg else 0.0
