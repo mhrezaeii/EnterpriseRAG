@@ -21,9 +21,7 @@ TenantDep = Annotated[TenantContext, Depends(get_tenant_context)]
 
 
 @router.post("", response_model=ConversationRead, status_code=status.HTTP_201_CREATED)
-async def create_conversation(
-    payload: ConversationCreate, session: SessionDep, context: TenantDep
-) -> ConversationRead:
+async def create_conversation(payload: ConversationCreate, session: SessionDep, context: TenantDep) -> ConversationRead:
     conversation = Conversation(
         tenant_id=context.tenant_id,
         user_id=context.user_id,
@@ -76,9 +74,7 @@ async def list_conversations(
 
 
 @router.get("/{conversation_id}", response_model=ConversationDetail)
-async def get_conversation(
-    conversation_id: uuid.UUID, session: SessionDep, context: TenantDep
-) -> ConversationDetail:
+async def get_conversation(conversation_id: uuid.UUID, session: SessionDep, context: TenantDep) -> ConversationDetail:
     conversation = await session.scalar(
         select(Conversation).where(
             Conversation.id == conversation_id,
