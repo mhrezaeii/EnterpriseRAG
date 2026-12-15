@@ -54,10 +54,7 @@ async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep
         .order_by(ConversationMessage.sequence.desc())
         .limit(10)
     )
-    history = [
-        {"role": item.role, "content": item.content}
-        for item in reversed(list(previous_messages.all()))
-    ]
+    history = [{"role": item.role, "content": item.content} for item in reversed(list(previous_messages.all()))]
 
     retrieval = await execute_search(payload, session, context)
     evidence = assemble_evidence(retrieval.results)
