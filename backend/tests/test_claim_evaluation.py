@@ -53,6 +53,8 @@ def test_claim_evaluation_aggregates_human_verdicts_and_citation_quality() -> No
 def test_claim_evaluation_rejects_empty_dataset_and_claims() -> None:
     with pytest.raises(ValueError, match="At least one"):
         evaluate_claim_cases([])
+    with pytest.raises(ValueError, match="object"):
+        evaluate_claim_cases([None])
     with pytest.raises(ValueError, match="claims"):
         evaluate_claim_cases([{"query_id": "q1", "claims": []}])
 
@@ -72,7 +74,12 @@ def test_claim_evaluation_rejects_empty_dataset_and_claims() -> None:
             "cited_source_ids": [],
             "relevant_source_ids": [],
         },
-        {"claim_id": "c1", "verdict": [], "cited_source_ids": [], "relevant_source_ids": []},
+        {
+            "claim_id": "c1",
+            "verdict": [],
+            "cited_source_ids": [],
+            "relevant_source_ids": [],
+        },
         {
             "claim_id": "c1",
             "verdict": "supported",
