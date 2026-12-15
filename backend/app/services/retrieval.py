@@ -29,24 +29,30 @@ class RetrievedChunk:
     source_filename: str | None = None
 
 
-def _apply_scope_and_filters(statement, *, tenant_id: uuid.UUID, collection_ids: list[uuid.UUID], filters: RetrievalFilters | None):
-    statement = statement.join(
-        Document,
-        and_(
-            Document.id == Chunk.document_id,
-            Document.tenant_id == Chunk.tenant_id,
-        ),
-    ).join(
-        DocumentVersion,
-        and_(
-            DocumentVersion.id == Chunk.version_id,
-            DocumentVersion.tenant_id == Chunk.tenant_id,
-            DocumentVersion.document_id == Chunk.document_id,
-        ),
-    ).where(
-        Chunk.tenant_id == tenant_id,
-        Chunk.collection_id.in_(collection_ids),
-        Document.status == "ready",
+def _apply_scope_and_filters(
+    statement, *, tenant_id: uuid.UUID, collection_ids: list[uuid.UUID], filters: RetrievalFilters | None
+):
+    statement = (
+        statement.join(
+            Document,
+            and_(
+                Document.id == Chunk.document_id,
+                Document.tenant_id == Chunk.tenant_id,
+            ),
+        )
+        .join(
+            DocumentVersion,
+            and_(
+                DocumentVersion.id == Chunk.version_id,
+                DocumentVersion.tenant_id == Chunk.tenant_id,
+                DocumentVersion.document_id == Chunk.document_id,
+            ),
+        )
+        .where(
+            Chunk.tenant_id == tenant_id,
+            Chunk.collection_id.in_(collection_ids),
+            Document.status == "ready",
+        )
     )
     if filters is None:
         return statement
