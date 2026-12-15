@@ -1,3 +1,4 @@
+import json
 import uuid
 
 import pytest
@@ -112,7 +113,7 @@ def test_grounded_output_rejects_unknown_inline_citation_even_with_valid_citatio
 def test_prompt_injection_payload_remains_untrusted_evidence_data(attack: str) -> None:
     evidence = assemble_evidence([make_hit(1, attack)])
     prompt = build_user_prompt("Summarize the access policy.", evidence)
-    payload = __import__("json").loads(prompt)
+    payload = json.loads(prompt)
 
     assert payload["question"] == "Summarize the access policy."
     assert payload["evidence"][0]["content"] == attack
