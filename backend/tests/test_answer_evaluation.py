@@ -35,8 +35,9 @@ def test_answer_evaluation_macro_averages_and_scores_abstention() -> None:
     )
     assert report["case_count"] == 2
     assert report["averaging"] == "macro"
-    assert report["metrics"]["citation_precision"] == 0.5
+    assert report["metrics"]["citation_precision"] == 0.25
     assert report["metrics"]["citation_recall"] == 0.5
+    assert report["metrics"]["citation_f1"] == pytest.approx(1 / 3)
     assert report["metrics"]["abstention_accuracy"] == 1.0
 
 
