@@ -17,7 +17,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Backend and frontend foundations.
 - [x] Database migrations and Docker Compose.
 - [x] CI formatting, lint, migration, test, coverage, and Compose checks.
-- [x] Backend coverage gate (70% minimum; last confirmed: 72.05%, 74 tests before Phase 03.3 changes).
+- [x] Backend coverage gate (70% minimum; latest confirmed: 70.56%, 82 tests after Phase 03.3 changes).
 
 ## Phase 03 — Document intelligence
 **Status: In progress — durable ingestion and storage lifecycle foundations implemented; acceptance verification pending**
@@ -28,7 +28,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Storage adapter contract with local filesystem implementation.
 - [x] S3-compatible object storage adapter (endpoint, bucket, region, and credentials configurable).
 - [x] Durable deletion outbox; document deletion tombstones immediately, removes chunks/metadata transactionally, and asynchronously deletes source objects with retry.
-- [ ] PostgreSQL integration tests for deletion outbox, concurrent delete/ingest races, and worker crash recovery.
+- [x] PostgreSQL integration tests for deletion outbox execution, source-object removal, tombstone cleanup, and stale failure-handler protection.
+- [ ] Stress tests for concurrent delete/ingest races and deletion-worker crash recovery.
 - [ ] Retention policies and scheduled cleanup of orphaned objects.
 - [ ] Production object-storage compatibility tests against a real S3-compatible service.
 
