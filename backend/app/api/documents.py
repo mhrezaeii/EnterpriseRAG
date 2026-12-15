@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.api.dependencies import TenantContext, accessible_collection_ids, get_tenant_context, has_collection_permission
 from app.core.config import get_settings
 from app.db.session import get_session
+from app.models.audit import AuditEvent
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion, IngestionJob
 from app.models.storage import StorageDeletion
 from app.schemas.documents import DocumentRead, DocumentUploadResponse, IngestionJobRead
@@ -105,6 +106,16 @@ async def upload_document(
             max_attempts=settings.ingestion_max_attempts,
         )
         session.add_all([document, version, job])
+        session.add(
+            AuditEvent(
+                tenant_id=context.tenant_id,
+                actor_user_id=context.user_id,
+                action="document.uploaded",
+                resource_type="document",
+                resource_id=str(document_id),
+                details={"collection_id": str(collection_id), "version_id": str(version_id)},
+            )
+        )
         await session.commit()
     except Exception:
         await session.rollback()
@@ -243,5 +254,15 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep, context: 
     )
     if not versions:
         await session.delete(document)
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="document.deleted",
+            resource_type="document",
+            resource_id=str(document.id),
+            details={"collection_id": str(document.collection_id), "source_objects_queued": len(versions)},
+        )
+    )
     await session.commit()
     return {"status": "deletion_queued", "document_id": str(document.id), "storage_objects": len(versions)}
