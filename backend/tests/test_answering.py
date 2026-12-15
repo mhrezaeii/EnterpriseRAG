@@ -100,7 +100,6 @@ def test_grounded_output_rejects_unknown_inline_citation_even_with_valid_citatio
     assert answer.reason == "no_valid_citations"
 
 
-
 @pytest.mark.parametrize(
     "attack",
     [
