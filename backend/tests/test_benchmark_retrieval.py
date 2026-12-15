@@ -55,6 +55,7 @@ def test_validate_dataset_checks_tenant_and_collection_scope() -> None:
         {
             "cases": [
                 {
+                    "query_id": "missing-query",
                     "query": "",
                     "tenant_id": "00000000-0000-0000-0000-000000000001",
                     "collection_ids": ["00000000-0000-0000-0000-000000000002"],
