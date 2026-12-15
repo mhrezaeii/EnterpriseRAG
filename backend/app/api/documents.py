@@ -164,11 +164,13 @@ async def delete_document(document_id: uuid.UUID, session: SessionDep, context: 
         ).all()
     )
     for version in versions:
-        session.add(StorageDeletion(
-            tenant_id=context.tenant_id,
-            document_id=document.id,
-            storage_key=version.storage_key,
-        ))
+        session.add(
+            StorageDeletion(
+                tenant_id=context.tenant_id,
+                document_id=document.id,
+                storage_key=version.storage_key,
+            )
+        )
     document.status = "deleted"
     await session.execute(
         update(IngestionJob)

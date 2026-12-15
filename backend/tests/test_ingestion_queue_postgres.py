@@ -163,9 +163,7 @@ async def test_postgres_storage_deletion_outbox_removes_object_and_tombstone(mon
         assert deleted_keys == [f"{tenant_id}/source.txt"]
         async with SessionFactory() as session:
             assert await session.get(Document, document_id) is None
-            deletion = await session.scalar(
-                select(StorageDeletion).where(StorageDeletion.document_id == document_id)
-            )
+            deletion = await session.scalar(select(StorageDeletion).where(StorageDeletion.document_id == document_id))
             assert deletion is not None
             assert deletion.status == "completed"
     finally:
