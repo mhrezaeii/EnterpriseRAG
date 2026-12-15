@@ -74,8 +74,9 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
         "vector": [],
         "hybrid_rrf": [],
     }
+    reranked_strategy = "hybrid_reranked" if embedding_provider is not None else "lexical_reranked"
     if reranker is not None:
-        strategies["hybrid_reranked"] = []
+        strategies[reranked_strategy] = []
     latencies: dict[str, list[float]] = {name: [] for name in strategies}
     case_results: list[dict[str, Any]] = []
 
@@ -138,25 +139,30 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
                     "latency_ms": round(fused_elapsed, 3),
                 }
 
-                if reranker is not None:
-                    ranked = await reranker.rerank(
-                        query=query,
-                        documents=[item.content for item in fused],
-                        top_n=limit,
-                    )
-                    reranked = rerank_chunks(fused, [item.index for item in ranked], limit) if ranked else fused[:limit]
-                    rerank_elapsed = (time.perf_counter() - strategy_started) * 1000
-                    strategies["hybrid_reranked"].append(
-                        {
-                            "retrieved_chunk_ids": [str(item.chunk_id) for item in reranked],
-                            "relevant_chunk_ids": relevant,
-                        }
-                    )
-                    latencies["hybrid_reranked"].append(rerank_elapsed)
-                    row["strategies"]["hybrid_reranked"] = {
-                        "returned": len(reranked),
-                        "latency_ms": round(rerank_elapsed, 3),
+            if reranker is not None:
+                rerank_candidates = fused if embedding_provider is not None else lexical
+                ranked = await reranker.rerank(
+                    query=query,
+                    documents=[item.content for item in rerank_candidates],
+                    top_n=limit,
+                )
+                reranked = (
+                    rerank_chunks(rerank_candidates, [item.index for item in ranked], limit)
+                    if ranked
+                    else rerank_candidates[:limit]
+                )
+                rerank_elapsed = (time.perf_counter() - strategy_started) * 1000
+                strategies[reranked_strategy].append(
+                    {
+                        "retrieved_chunk_ids": [str(item.chunk_id) for item in reranked],
+                        "relevant_chunk_ids": relevant,
                     }
+                )
+                latencies[reranked_strategy].append(rerank_elapsed)
+                row["strategies"][reranked_strategy] = {
+                    "returned": len(reranked),
+                    "latency_ms": round(rerank_elapsed, 3),
+                }
             case_results.append(row)
 
     reports = {
@@ -175,7 +181,7 @@ async def run_benchmark(cases: list[dict[str, Any]], limit: int) -> dict[str, An
         "strategies": reports,
         "cases": case_results,
         "limitations": [
-            "Vector, hybrid, and reranked strategies are omitted when their providers are not configured.",
+            "Vector and hybrid strategies are omitted without an embedding provider; reranked strategy uses hybrid candidates when embeddings are configured and lexical candidates otherwise.",
             "Vector latency excludes embedding generation; hybrid and reranked latency includes embedding, lexical/vector retrieval, fusion, and reranking as applicable.",
             "Run against a permission-cleared, representative corpus; synthetic labels are not production evidence.",
             "Results are scoped by the tenant and collection IDs supplied in each case.",
