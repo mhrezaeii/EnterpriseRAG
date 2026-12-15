@@ -217,6 +217,16 @@ async def test_postgres_retention_tombstones_old_documents_and_queues_source_del
             job = await session.get(IngestionJob, job_ids[0])
             document = await session.get(Document, job.document_id)
             document.created_at = datetime.now(timezone.utc) - timedelta(days=10)
+            completed_job = IngestionJob(
+                tenant_id=tenant_id,
+                document_id=document.id,
+                status="completed",
+                attempts=1,
+                max_attempts=3,
+            )
+            session.add(completed_job)
+            await session.flush()
+            completed_job_id = completed_job.id
             key = f"{tenant_id}/{uuid.uuid4()}.txt"
             session.add(
                 DocumentVersion(
@@ -237,6 +247,8 @@ async def test_postgres_retention_tombstones_old_documents_and_queues_source_del
             deletion = await session.scalar(select(StorageDeletion).where(StorageDeletion.document_id == document_id))
             assert document is not None and document.status == "deleted"
             assert job is not None and job.status == "failed"
+            completed_job = await session.get(IngestionJob, completed_job_id)
+            assert completed_job is not None and completed_job.status == "completed"
             assert deletion is not None and deletion.status == "queued"
     finally:
         await cleanup_tenant(tenant_id)

@@ -285,6 +285,7 @@ async def run_retention_once(retention_days: int, batch_size: int = 100) -> int:
                 .where(
                     IngestionJob.tenant_id == doc.tenant_id,
                     IngestionJob.document_id == doc.id,
+                    IngestionJob.status.in_(("queued", "processing")),
                 )
                 .values(
                     status="failed",
