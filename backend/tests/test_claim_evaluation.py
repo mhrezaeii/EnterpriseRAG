@@ -60,11 +60,31 @@ def test_claim_evaluation_rejects_empty_dataset_and_claims() -> None:
 @pytest.mark.parametrize(
     "claim",
     [
-        {"claim_id": "", "verdict": "supported", "cited_source_ids": [], "relevant_source_ids": []},
-        {"claim_id": "c1", "verdict": "unknown", "cited_source_ids": [], "relevant_source_ids": []},
+        {
+            "claim_id": "",
+            "verdict": "supported",
+            "cited_source_ids": [],
+            "relevant_source_ids": [],
+        },
+        {
+            "claim_id": "c1",
+            "verdict": "unknown",
+            "cited_source_ids": [],
+            "relevant_source_ids": [],
+        },
         {"claim_id": "c1", "verdict": [], "cited_source_ids": [], "relevant_source_ids": []},
-        {"claim_id": "c1", "verdict": "supported", "cited_source_ids": ["S1", "S1"], "relevant_source_ids": []},
-        {"claim_id": "c1", "verdict": "supported", "cited_source_ids": [], "relevant_source_ids": [""]},
+        {
+            "claim_id": "c1",
+            "verdict": "supported",
+            "cited_source_ids": ["S1", "S1"],
+            "relevant_source_ids": [],
+        },
+        {
+            "claim_id": "c1",
+            "verdict": "supported",
+            "cited_source_ids": [],
+            "relevant_source_ids": [""],
+        },
     ],
 )
 def test_claim_evaluation_rejects_invalid_claim_labels(claim) -> None:
