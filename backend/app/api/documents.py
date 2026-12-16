@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from starlette.background import BackgroundTask
 from fastapi.responses import FileResponse
 from sqlalchemy import delete, select, update
@@ -157,6 +157,70 @@ async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: Ten
     if job is None:
         raise HTTPException(status_code=404, detail="Ingestion job not found")
     return job
+
+
+
+@router.get("/{document_id}/preview")
+async def preview_document(document_id: uuid.UUID, session: SessionDep, context: TenantDep):
+    document = await session.scalar(
+        select(Document).where(
+            Document.id == document_id,
+            Document.tenant_id == context.tenant_id,
+            Document.status != "deleted",
+        )
+    )
+    if document is None or not await has_collection_permission(session, context, document.collection_id, "read"):
+        raise HTTPException(status_code=404, detail="Document not found")
+
+    version = await session.scalar(
+        select(DocumentVersion)
+        .where(
+            DocumentVersion.document_id == document.id,
+            DocumentVersion.tenant_id == context.tenant_id,
+        )
+        .order_by(DocumentVersion.version_number.desc())
+        .limit(1)
+    )
+    if version is None:
+        raise HTTPException(status_code=404, detail="Document source not found")
+
+    extension = Path(version.source_filename).suffix.lower()
+    if extension not in {".txt", ".md", ".markdown"}:
+        raise HTTPException(
+            status_code=415,
+            detail="Inline preview is available only for plain-text and Markdown documents",
+        )
+
+    handle = tempfile.NamedTemporaryFile(prefix="enterprise-rag-preview-", suffix=".txt", delete=False)
+    temporary_path = Path(handle.name)
+    handle.close()
+    try:
+        await asyncio.to_thread(get_storage_adapter().download_to_path, version.storage_key, temporary_path)
+        if temporary_path.stat().st_size > 1_048_576:
+            raise HTTPException(status_code=413, detail="Document exceeds the 1 MiB preview limit")
+        try:
+            content = temporary_path.read_text(encoding="utf-8-sig")
+        except UnicodeDecodeError as exc:
+            raise HTTPException(status_code=415, detail="Document is not valid UTF-8 text") from exc
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Document source not found") from exc
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Document storage is temporarily unavailable") from exc
+    finally:
+        temporary_path.unlink(missing_ok=True)
+
+    return Response(
+        content=content,
+        media_type="text/plain",
+        headers={
+            "Content-Disposition": "inline; filename=\"document-preview.txt\"",
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, no-store",
+        },
+    )
 
 
 @router.get("/{document_id}/download")
