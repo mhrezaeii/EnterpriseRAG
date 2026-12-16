@@ -265,6 +265,11 @@ async def download_document(document_id: uuid.UUID, session: SessionDep, context
         path=temporary_path,
         media_type=media_type,
         filename=Path(version.source_filename).name,
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Content-Security-Policy": "default-src 'none'; sandbox",
+            "Cache-Control": "private, no-store",
+        },
         background=BackgroundTask(os.unlink, temporary_path),
     )
 
