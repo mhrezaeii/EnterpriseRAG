@@ -70,7 +70,7 @@ Status is updated only when the phase exit criteria are met.
 **Status: In progress — authenticated API-connected workspace implemented; browser E2E and session hardening remain**
 - [x] Registration/login, collection list/create, document upload/status, search, grounded answer, citation display, conversation history, member management, and audit event views.
 - [x] Authenticated document preview/download actions and password-change UI.
-- [x] Explicit CORS origin allowlist and build-time API base URL configuration.
+- [x] Explicit CORS origin allowlist and internal API endpoint configuration for the same-origin BFF.
 - [x] Add Playwright browser acceptance coverage for registration, document ingestion, lexical search, and cross-tenant collection isolation.
 - [ ] Execute the browser suite in CI and resolve any environment or application failures.
 - [x] Use a same-origin Next.js BFF with HttpOnly/SameSite session cookies, server-side JWT forwarding, session restoration, and Origin checks for mutations.
