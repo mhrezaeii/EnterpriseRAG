@@ -46,6 +46,8 @@ export default function Workspace() {
   const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [newMemberEmail, setNewMemberEmail] = useState("");
+  const [newMemberRole, setNewMemberRole] = useState("member");
   const [collectionName, setCollectionName] = useState("");
   const [collectionSlug, setCollectionSlug] = useState("");
   const [uploadJob, setUploadJob] = useState<IngestionJob | null>(null);
@@ -266,6 +268,23 @@ export default function Workspace() {
     }
   }
 
+  async function addMember(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    try {
+      const member = await api<Member>("/members", token, {
+        method: "POST",
+        body: JSON.stringify({ email: newMemberEmail, role: newMemberRole }),
+      });
+      setMembers((items) => [...items, member]);
+      setNewMemberEmail("");
+      setNewMemberRole("member");
+      setNotice("Existing user added to the organization.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not add member");
+    }
+  }
+
   async function updateMemberRole(userId: string, role: string) {
     if (!token) return;
     try {
@@ -414,7 +433,7 @@ export default function Workspace() {
             <div className="panel-heading"><div><h2>Organization administration</h2><p>Role changes are enforced by the API; only owners/admins can modify membership roles.</p></div></div>
             <div className="admin-grid">
               <div><h3 className="subheading">Members</h3>{members.map((member) => <div className="member-row" key={member.user_id}><span><strong>{member.display_name}</strong><small>{member.email}</small></span><select aria-label={`Role for ${member.email}`} value={member.role} onChange={(event) => void updateMemberRole(member.user_id, event.target.value)}><option value="owner">Owner</option><option value="admin">Admin</option><option value="member">Member</option></select></div>)}</div>
-              <div><h3 className="subheading">Change password</h3><form className="form-stack compact-form" onSubmit={changePassword}><label>Current password<input type="password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" /></label><label>New password (minimum 12 characters)<input type="password" required minLength={12} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" /></label><button className="secondary-button" disabled={busy}>Change password and revoke sessions</button></form></div>
+              <div><h3 className="subheading">Add existing account</h3><form className="form-stack compact-form" onSubmit={addMember}><label>Registered user email<input type="email" required value={newMemberEmail} onChange={(event) => setNewMemberEmail(event.target.value)} /></label><label>Organization role<select value={newMemberRole} onChange={(event) => setNewMemberRole(event.target.value)}><option value="member">Member</option><option value="admin">Admin</option></select></label><button className="secondary-button">Add to organization</button></form><h3 className="subheading password-heading">Change password</h3><form className="form-stack compact-form" onSubmit={changePassword}><label>Current password<input type="password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" /></label><label>New password (minimum 12 characters)<input type="password" required minLength={12} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" /></label><button className="secondary-button" disabled={busy}>Change password and revoke sessions</button></form></div>
             </div>
             <div className="audit-section"><h3 className="subheading">Recent audit events</h3>{auditEvents.length === 0 ? <p className="muted-copy">No audit events available, or this account does not have administrator access.</p> : auditEvents.map((event) => <div className="audit-row" key={event.id}><strong>{event.action}</strong><small>{event.resource_type} · {new Date(event.created_at).toLocaleString()}</small></div>)}</div>
           </section>
