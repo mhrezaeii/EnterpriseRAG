@@ -3,9 +3,13 @@ from typing import Literal
 
 from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy.engine import make_url
 
 
 DEFAULT_DEVELOPMENT_SECRET = "local-development-secret-change-before-deploy-32chars"
+DEFAULT_DEVELOPMENT_DATABASE_URL = (
+    "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
+)
 
 
 class Settings(BaseSettings):
@@ -16,7 +20,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
     cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
-    database_url: str = "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
+    database_url: str = DEFAULT_DEVELOPMENT_DATABASE_URL
     secret_key: str = DEFAULT_DEVELOPMENT_SECRET
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
@@ -56,10 +60,26 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
         if self.environment.strip().lower() == "production":
-            if self.secret_key == DEFAULT_DEVELOPMENT_SECRET:
-                raise ValueError("SECRET_KEY must be replaced before running in production")
+            normalized_secret = self.secret_key.strip().lower()
+            if (
+                normalized_secret == DEFAULT_DEVELOPMENT_SECRET
+                or normalized_secret.startswith(("replace-", "change-me", "your-"))
+                or len(set(self.secret_key)) < 12
+            ):
+                raise ValueError("SECRET_KEY must be a unique random value, not a development placeholder")
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must contain at least 32 characters in production")
+            database = make_url(self.database_url)
+            if database.username in {"enterprise_rag", "postgres"} and database.password in {
+                "enterprise_rag",
+                "postgres",
+            }:
+                raise ValueError("Production database credentials must be changed")
+            if not self.cors_allowed_origins or any(
+                not origin.startswith("https://") or "localhost" in origin or "127.0.0.1" in origin
+                for origin in self.cors_allowed_origins
+            ):
+                raise ValueError("Production CORS origins must be explicit HTTPS origins")
         return self
 
 
