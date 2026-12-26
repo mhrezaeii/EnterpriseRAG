@@ -4,7 +4,7 @@
 
 EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrating organizational documents, enforcing tenant and document permissions, retrieving evidence, producing traceable answers, and measuring system quality.
 
-> **Project status:** Active implementation; not yet production-ready. The backend includes tenant- and collection-scoped retrieval, durable ingestion/deletion, local and S3-compatible storage, validated grounded answers, optional reranking, conversation history, audit events, permission-checked preview/download, and password-change session revocation. The frontend now has an authenticated API-connected workspace. Reviewed-corpus evaluation, browser E2E coverage, load testing, full operational validation, and production security review remain outstanding.
+> **Project status:** Active implementation; not yet production-ready. The backend includes tenant- and collection-scoped retrieval, durable ingestion/deletion, local and S3-compatible storage, validated grounded answers, optional reranking, conversation history, audit events, permission-checked preview/download, and password-change session revocation. The frontend now has an authenticated API-connected workspace. Reviewed-corpus evaluation, successful browser E2E execution, load testing, full operational validation, and production security review remain outstanding.
 
 ## Current implementation
 
@@ -23,7 +23,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Docker Compose development environment with PostgreSQL, API, ingestion worker, and web application.
 - Conversation history with tenant/user ownership, ordered user/assistant messages, persisted citations and retrieval diagnostics, and authenticated create/list/detail endpoints.
 - Next.js App Router workspace with in-memory authentication, organization registration/login, collection management, document upload/status, authenticated preview/download, search, grounded answers, citations, conversation history, member roles, audit events, and password change.
-- GitHub Actions validation for Ruff, PostgreSQL integration, RustFS S3-compatible integration, migrations, Docker Compose, and clean-checkout full-stack startup.
+- GitHub Actions validation for Ruff, PostgreSQL integration, RustFS S3-compatible integration, migrations, Docker Compose, clean-checkout startup, and Playwright full-stack browser acceptance tests.
 
 ### Ingestion, retrieval, and answering limitations
 
@@ -105,7 +105,7 @@ The system is organized around replaceable API/application, document pipeline, r
 - Python, FastAPI, SQLAlchemy, Alembic.
 - PostgreSQL with pgvector and full-text search.
 - Docker Compose for reproducible local infrastructure.
-- Pytest for backend testing; Playwright is planned for browser tests.
+- Pytest for backend testing and Playwright for full-stack browser acceptance tests.
 - Provider-neutral parser, embedding, reranking, and generation adapters.
 
 ## Roadmap
