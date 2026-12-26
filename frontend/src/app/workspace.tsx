@@ -356,7 +356,7 @@ export default function Workspace() {
         </nav>
         <div className="sidebar-bottom">
           <div className="tenant-card"><span className="tenant-avatar">U</span><div><strong>{email}</strong><small>Authenticated workspace</small></div></div>
-          <button className="signout-button" onClick={() => { setToken(""); setCollections([]); setDocuments([]); setConversations([]); setActiveConversation(null); }}>Sign out</button>
+          <button className="signout-button" onClick={() => { setToken(""); setCollections([]); setDocuments([]); setConversations([]); setMembers([]); setAuditEvents([]); setActiveConversation(null); setSearchResult(null); setAnswerResult(null); }}>Sign out</button>
         </div>
       </aside>
 
