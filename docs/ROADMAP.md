@@ -100,7 +100,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Document production configuration, readiness checks, and recovery procedures in a runbook.
 - [ ] Execute backup/restore recovery drills and document retention/off-site backup policy.
 - [ ] Add production metrics/traces, alerting, rate limits, and deployment-specific secret management.
-- [ ] Run dependency/container vulnerability and secret scans; complete threat-model review.
+- [x] Configure scheduled CodeQL analysis for Python/TypeScript and Dependabot updates for Python, npm, Docker, and GitHub Actions.
+- [ ] Execute and review CodeQL/dependency/container/secret scan findings; complete threat-model review.
 - [ ] Run clean production-like install, load tests, demo, and release checklist.
 
 ## Working rules
