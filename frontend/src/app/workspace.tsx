@@ -179,6 +179,54 @@ export default function Workspace() {
     }
   }
 
+  async function previewDocument(documentId: string) {
+    if (!token) return;
+    const previewWindow = window.open("about:blank", "_blank");
+    try {
+      const response = await fetch(`${API_BASE}/documents/${documentId}/preview`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail ?? `Preview failed (${response.status})`);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      if (previewWindow) previewWindow.location.href = url;
+      else {
+        const link = document.createElement("a");
+        link.href = url;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.click();
+      }
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (reason) {
+      previewWindow?.close();
+      setError(reason instanceof Error ? reason.message : "Preview failed");
+    }
+  }
+
+  async function downloadDocument(documentId: string, title: string) {
+    if (!token) return;
+    try {
+      const response = await fetch(`${API_BASE}/documents/${documentId}/download`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.detail ?? `Download failed (${response.status})`);
+      }
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = title;
+      link.click();
+      URL.revokeObjectURL(url);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Download failed");
+    }
+  }
+
   async function runSearch(answerMode: boolean) {
     if (!token || !selectedCollectionId || !query.trim()) return;
     setBusy(true);
@@ -298,7 +346,7 @@ export default function Workspace() {
           <section className="panel-card section-card" id="documents">
             <div className="panel-heading"><div><h2>Documents</h2><p>Upload supported files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
             {uploadJob && <div className="job-status"><span>Latest ingestion: <strong>{uploadJob.status}</strong>{uploadJob.error_message ? ` — ${uploadJob.error_message}` : ""}</span><button className="secondary-button" onClick={refreshJob}>Refresh status</button></div>}
-            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><a className="small-link" href={`${API_BASE}/documents/${item.id}/preview`} onClick={(event) => { event.preventDefault(); setError("Preview is available through an authenticated API request; use Download or the API client until the secure preview viewer is added."); }}>Preview</a></div>)}</div>}
+            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button></div></div>)}</div>}
           </section>
 
           <section className="panel-card section-card" id="search">
