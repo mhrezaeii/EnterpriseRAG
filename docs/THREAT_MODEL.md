@@ -93,3 +93,21 @@ Before public release as production-ready:
 - Verify deletion and citation revocation behavior.
 - Review telemetry and logs for sensitive-data exposure.
 - Document deployment-specific data flows and retention.
+
+
+## 8. Implemented controls and remaining verification
+
+The current implementation adds the following controls to the initial baseline:
+
+- Document preview and download re-check document tenant ownership and collection read permission at request time.
+- Inline preview is restricted to TXT/Markdown, bounded to 1 MiB, decoded as UTF-8, returned as `text/plain`, marked `nosniff`, sandboxed by CSP, and marked `private, no-store`.
+- Temporary preview files are removed in a `finally` block; download temporary files are removed by the response background task and on storage errors.
+- Grounded generation receives evidence and conversation history as structured JSON data. The generation adapter does not expose application tools or an action-execution interface.
+- Generated output must match an exact three-key JSON schema. Citation identifiers must be unique, known, and exactly match the inline citation set; malformed output fails closed to abstention.
+- Password changes increment a per-user authentication version. Every protected request revalidates the token version and active tenant membership, invalidating previously issued tokens after a password change.
+- Production configuration rejects the built-in development signing secret, common placeholder values, weak/default database credentials, and non-HTTPS CORS origins.
+- API and web runtime containers use non-root users. Readiness checks database connectivity and exact Alembic migration-head parity.
+
+These controls are covered by unit/regression tests added to the repository. They still require execution in CI and expansion with database-backed cross-tenant cases, adversarial model tests, and a production-like deployment review.
+
+The system does not currently implement email invitations, password recovery, MFA, rate limiting, distributed metrics/traces, or a secure HttpOnly-cookie/BFF browser session. These are explicit residual risks and release blockers where applicable.
