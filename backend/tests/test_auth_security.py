@@ -167,3 +167,9 @@ async def test_password_change_rejects_reusing_current_password(monkeypatch) -> 
 
     assert error.value.status_code == 400
     session.commit.assert_not_awaited()
+
+
+
+def test_metrics_cannot_be_enabled_without_a_strong_token() -> None:
+    with pytest.raises(ValidationError, match="METRICS_TOKEN"):
+        Settings(metrics_enabled=True)
