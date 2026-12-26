@@ -20,6 +20,13 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   }
 
   const { path } = await context.params;
+  if (path.some((segment) => segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\\\"))) {
+    return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
+  }
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (contentLength > 12 * 1024 * 1024) {
+    return NextResponse.json({ detail: "Request exceeds the BFF size limit" }, { status: 413 });
+  }
   const encodedPath = path.map((segment) => encodeURIComponent(segment)).join("/");
   const target = `${API_BASE}/${encodedPath}${request.nextUrl.search}`;
   const headers = new Headers();
