@@ -18,6 +18,11 @@ test("register, ingest, search and isolate organization data", async ({ page }) 
   const suffix = `${Date.now()}`;
   await page.goto("/");
   await registerOrganization(page, suffix);
+  const sessionCookie = (await page.context().cookies()).find((cookie) => cookie.name === "enterprise_rag_session");
+  expect(sessionCookie?.httpOnly).toBe(true);
+  expect(await page.evaluate(() => document.cookie)).not.toContain("enterprise_rag_session");
+  await page.reload();
+  await expect(page.getByText("Authenticated workspace")).toBeVisible();
 
   await page.getByLabel("Collection name").fill("E2E Policies");
   await page.getByLabel("URL slug").fill(`e2e-policies-${suffix}`);
