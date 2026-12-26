@@ -33,7 +33,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - Optional reranking uses a Cohere-compatible `/rerank` adapter; without configuration or when the provider fails, Reciprocal Rank Fusion remains the fallback.
 - Grounded answers require a configured generation provider. If evidence exists but no generation provider is configured, the answer endpoint returns `503`; if retrieval finds no evidence, it abstains without calling a model.
 - Answer turns are stored as ordered user/assistant messages; the latest 10 prior messages are supplied as conversation context, and conversation access is revalidated by tenant and owner.
-- The browser stores access tokens in component memory only; refresh ends the session. A hardened HttpOnly-cookie/BFF session design is still a production consideration.
+- Browser authentication uses a same-origin Next.js BFF with an HttpOnly, SameSite cookie; the JWT is not exposed to browser JavaScript. Independent CSRF/session security review, rate limiting, and operational hardening remain required.
 - Backup and restore scripts are provided, but recovery drills and backup retention/off-site storage have not yet been validated.
 - Production-scale load testing, reviewed-corpus evaluation, vulnerability scanning, and independent security review remain outstanding.
 
