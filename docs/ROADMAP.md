@@ -49,6 +49,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Tenant- and user-owned conversations with ordered message persistence, citations/diagnostics snapshots, and authenticated create/list/detail endpoints.
 - [x] Answer requests can create a conversation automatically or append a turn to an owned conversation; user and assistant messages are persisted atomically.
 - [x] Provider-neutral reranker contract, optional Cohere-compatible adapter/configuration, fallback to RRF, and ranking tests.
+- [x] Docker Compose forwards optional reranker endpoint, model, key, and timeout settings to the API container.
+- [x] Reranker factory configuration and malformed provider response regression tests.
 - [x] Atomic answer-turn persistence with ownership checks, conversation context, and abstention history.
 
 ## Phase 06 — Enterprise security and governance
@@ -58,13 +60,18 @@ Status is updated only when the phase exit criteria are met.
 - [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.
 - [x] Tenant-scoped audit event storage, migration, admin-only paginated read API, and atomic audit recording for membership changes, document upload/deletion, and collection access grants/revocations.
 - [x] Password change with authentication-version increment and access-token revocation.
+- [x] Owner/admin enrollment of already-registered users into a tenant, with role boundaries and audit recording.
 - [x] Secure text/Markdown preview with authorization checks, bounded size, UTF-8 validation, safe response headers, and temporary-file cleanup.
 - [x] Fail-closed grounded-output schema and citation validation; retrieved evidence and conversation history are explicitly untrusted.
 - [ ] Complete database-backed cross-tenant/collection preview and download regression coverage, adversarial model evaluation, and remaining account lifecycle operations.
 
 ## Phase 07 — Frontend
-**Status: Not started**
-- [ ] Authentication, collection/document management, upload status, search/answer UI, citations, history, and admin views.
+**Status: In progress — authenticated API-connected workspace implemented; browser E2E and session hardening remain**
+- [x] Registration/login, collection list/create, document upload/status, search, grounded answer, citation display, conversation history, member management, and audit event views.
+- [x] Authenticated document preview/download actions and password-change UI.
+- [x] Explicit CORS origin allowlist and build-time API base URL configuration.
+- [ ] Add browser E2E coverage for registration, tenant isolation, upload, search, and admin flows.
+- [ ] Replace in-memory bearer token handling with a production-grade secure session/BFF design before production deployment.
 
 ## Phase 08 — Evaluation and testing
 **Status: In progress — offline retrieval and answer metrics plus live benchmark tooling implemented; reviewed corpus and measured evaluation remain**
@@ -82,8 +89,15 @@ Status is updated only when the phase exit criteria are met.
 - [ ] Establish a reproducible load baseline.
 
 ## Phase 09 — Production readiness and release
-**Status: Not started**
-- [ ] Observability, backup/restore, deployment/secrets, security checks, threat-model review, clean install, demo, and release checklist.
+**Status: In progress — container hardening, migration-aware readiness, environment template, and backup/restore scripts implemented; operational validation remains**
+- [x] Run API and web runtime containers as non-root users.
+- [x] Parameterize production secrets, database credentials, CORS origins, and frontend API base URL.
+- [x] Readiness verifies that applied Alembic revisions match the application's migration heads.
+- [x] Add restricted custom-format PostgreSQL backup and explicitly confirmed restore scripts.
+- [ ] Execute backup/restore recovery drills and document retention/off-site backup policy.
+- [ ] Add production metrics/traces, alerting, rate limits, and deployment-specific secret management.
+- [ ] Run dependency/container vulnerability and secret scans; complete threat-model review.
+- [ ] Run clean production-like install, load tests, demo, and release checklist.
 
 ## Working rules
 - Do not mark a feature complete because a folder, interface, or placeholder exists.
