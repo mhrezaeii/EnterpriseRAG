@@ -90,7 +90,6 @@ def test_production_accepts_unique_secret_and_explicit_secure_origins() -> None:
     assert settings.cors_allowed_origins == ["https://app.example.com"]
 
 
-
 @pytest.mark.asyncio
 async def test_tenant_context_rejects_access_token_after_password_change() -> None:
     tenant_id, user_id = uuid.uuid4(), uuid.uuid4()
@@ -167,7 +166,6 @@ async def test_password_change_rejects_reusing_current_password(monkeypatch) -> 
 
     assert error.value.status_code == 400
     session.commit.assert_not_awaited()
-
 
 
 def test_metrics_cannot_be_enabled_without_a_strong_token() -> None:
