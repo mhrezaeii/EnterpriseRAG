@@ -34,8 +34,6 @@ def _mock_engine(applied_heads: list[str], statements: list[str]):
     return Engine()
 
 
-
-
 def test_migration_heads_include_current_auth_version_revision() -> None:
     from app.core.health import migration_heads
 
