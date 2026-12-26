@@ -92,7 +92,11 @@ async def test_member_enrollment_rejects_unknown_account() -> None:
 async def test_member_enrollment_rejects_existing_membership() -> None:
     context = TenantContext(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), role="owner")
     user = SimpleNamespace(id=uuid.uuid4(), email="member@example.com", display_name="Member")
-    session = SimpleNamespace(scalar=AsyncMock(side_effect=[user, SimpleNamespace(id=uuid.uuid4())]), add=Mock(), commit=AsyncMock())
+    session = SimpleNamespace(
+        scalar=AsyncMock(side_effect=[user, SimpleNamespace(id=uuid.uuid4())]),
+        add=Mock(),
+        commit=AsyncMock(),
+    )
 
     with pytest.raises(HTTPException) as error:
         await add_existing_member(MembershipCreate(email=user.email), session, context)
