@@ -31,7 +31,15 @@ Request:
 
 The new password must contain at least 12 characters and differ from the current password. A successful request returns `204 No Content`, writes a tenant-scoped audit event, increments the user's authentication version, and invalidates all previously issued access tokens. The user must sign in again.
 
-## 3. Search and answers
+## 3. Organization membership and audit
+
+- `GET /members` — list users in the active tenant.
+- `POST /members` — add an already-registered user by email as a member or admin. Only an owner may grant the admin role; external email invitations are not implemented.
+- `PATCH /members/{user_id}` — update an existing member role with owner privilege boundaries and last-owner protection.
+- `DELETE /members/{user_id}` — remove a member, subject to owner safeguards.
+- `GET /audit-events` — list tenant-scoped audit events for owners/admins.
+
+## 4. Search and answers
 
 ### Search
 `POST /search`
@@ -70,7 +78,7 @@ Request uses the same fields as search and accepts an optional `conversation_id`
 
 Omit `conversation_id` to create a new conversation automatically. Supply an owned conversation ID to append the question and answer as an ordered turn. The response contains `query`, `answer`, `abstained`, `reason`, validated `citations`, `retrieval_diagnostics`, and the resulting `conversation_id`. When retrieval finds no evidence, the endpoint abstains without invoking a generation provider but still stores the question and abstention result. If evidence exists but generation is not configured or unavailable, the endpoint returns `503` and does not store a partial turn.
 
-## 4. Conversation history
+## 5. Conversation history
 
 ### Create conversation
 `POST /conversations`
@@ -94,7 +102,7 @@ Returns conversation metadata and ordered messages. Each message contains its se
 
 Conversation records reference the active tenant membership with a composite foreign key. Messages reference their conversation through a tenant-scoped composite foreign key. Deleting a membership cascades to its conversations and messages.
 
-## 5. Document and collection APIs
+## 6. Document and collection APIs
 
 - `POST /collections` — create a collection (owner/admin).
 - `GET /collections` — list collections visible to the authenticated user.
@@ -105,17 +113,21 @@ Conversation records reference the active tenant membership with a composite for
 - `GET /documents` — list authorized documents.
 - `GET /documents/{document_id}` — retrieve authorized document metadata.
 - `DELETE /documents/{document_id}` — tombstone a document and enqueue durable source deletion.
+- `GET /documents/{document_id}/preview` — permission-checked inline preview for TXT and Markdown only, limited to 1 MiB.
+- `GET /documents/{document_id}/download` — permission-checked attachment download with no-store and nosniff headers.
 
-## 6. Health endpoints
+## 7. Health endpoints
 
 - `GET /health/live`: process is alive; no dependency checks.
-- `GET /health/ready`: required dependencies are available and migrations are current.
+- `GET /health/ready`: the database is reachable and the applied Alembic revisions exactly match the application's migration heads.
 
 Health endpoints expose no secrets, connection strings, or internal infrastructure details.
 
-## 7. Remaining contract work
+## 8. Remaining contract work
 
 - Add cursor pagination and idempotency keys where needed for production clients.
 - Add cursor pagination and idempotency keys where needed for production clients.
+- Add external email invitations and account recovery only after a secure email-delivery and token lifecycle design is selected.
 - Add authorized citation-resolution endpoints that re-check access at read time.
+- Replace browser memory-only bearer sessions with a production-grade secure session design.
 - Keep OpenAPI generated from implementation and add contract regression checks.
