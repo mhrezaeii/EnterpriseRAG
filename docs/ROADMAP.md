@@ -72,7 +72,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Explicit CORS origin allowlist and build-time API base URL configuration.
 - [x] Add Playwright browser acceptance coverage for registration, document ingestion, lexical search, and cross-tenant collection isolation.
 - [ ] Execute the browser suite in CI and resolve any environment or application failures.
-- [ ] Replace in-memory bearer token handling with a production-grade secure session/BFF design before production deployment.
+- [x] Use a same-origin Next.js BFF with HttpOnly/SameSite session cookies, server-side JWT forwarding, session restoration, and Origin checks for mutations.
+- [ ] Complete independent CSRF/session security testing, cookie/TLS deployment review, and rate limiting before production deployment.
 
 ## Phase 08 — Evaluation and testing
 **Status: In progress — offline retrieval and answer metrics plus live benchmark tooling implemented; reviewed corpus and measured evaluation remain**
