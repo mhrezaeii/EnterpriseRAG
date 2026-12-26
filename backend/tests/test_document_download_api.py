@@ -145,7 +145,6 @@ async def test_preview_maps_storage_failure_and_cleans_temp_file(monkeypatch) ->
     assert storage.path is not None and not storage.path.exists()
 
 
-
 @pytest.mark.asyncio
 async def test_preview_scopes_document_lookup_to_authenticated_tenant(monkeypatch) -> None:
     document_id = uuid.uuid4()
