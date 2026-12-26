@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 
-from app.core.config import DEFAULT_DEVELOPMENT_SECRET, Settings
+from app.core.config import DEFAULT_DEVELOPMENT_DATABASE_URL, DEFAULT_DEVELOPMENT_SECRET, Settings
 from app.api.dependencies import TenantContext, get_tenant_context
 from app.api.auth import change_password
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
@@ -49,9 +49,45 @@ def test_production_rejects_short_secret() -> None:
         Settings(environment="production", secret_key="too-short-secret")
 
 
-def test_production_accepts_unique_strong_secret() -> None:
-    settings = Settings(environment="production", secret_key="production-secret-material-unique-123")
+def test_production_rejects_placeholder_secret() -> None:
+    with pytest.raises(ValidationError, match="unique random value"):
+        Settings(
+            environment="production",
+            secret_key="replace-with-a-unique-random-secret-at-least-32-characters",
+            database_url="postgresql+asyncpg://enterprise_rag:strong-db-password@db:5432/enterprise_rag",
+            cors_allowed_origins=["https://app.example.com"],
+        )
+
+
+def test_production_rejects_default_database_credentials() -> None:
+    with pytest.raises(ValidationError, match="database credentials"):
+        Settings(
+            environment="production",
+            secret_key="production-secret-material-unique-123",
+            database_url=DEFAULT_DEVELOPMENT_DATABASE_URL,
+            cors_allowed_origins=["https://app.example.com"],
+        )
+
+
+def test_production_rejects_insecure_cors_origins() -> None:
+    with pytest.raises(ValidationError, match="HTTPS origins"):
+        Settings(
+            environment="production",
+            secret_key="production-secret-material-unique-123",
+            database_url="postgresql+asyncpg://enterprise_rag:strong-db-password@db:5432/enterprise_rag",
+            cors_allowed_origins=["http://localhost:3000"],
+        )
+
+
+def test_production_accepts_unique_secret_and_explicit_secure_origins() -> None:
+    settings = Settings(
+        environment="production",
+        secret_key="production-secret-material-unique-123",
+        database_url="postgresql+asyncpg://enterprise_rag:strong-db-password@db:5432/enterprise_rag",
+        cors_allowed_origins=["https://app.example.com"],
+    )
     assert settings.secret_key == "production-secret-material-unique-123"
+    assert settings.cors_allowed_origins == ["https://app.example.com"]
 
 
 
