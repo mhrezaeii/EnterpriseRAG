@@ -4,7 +4,7 @@ const API_BASE = process.env.ENTERPRISERAG_API_INTERNAL_URL ?? "http://localhost
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
-  if (origin && origin !== request.nextUrl.origin) {
+  if (origin !== request.nextUrl.origin) {
     return NextResponse.json({ detail: "Cross-origin request rejected" }, { status: 403 });
   }
 
