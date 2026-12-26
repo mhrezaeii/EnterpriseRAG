@@ -192,6 +192,17 @@ export default function Workspace() {
     }
   }
 
+  async function deleteDocument(documentId: string, title: string) {
+    if (!authenticated || !window.confirm(`Delete document "${title}"? This removes it from future retrieval.`)) return;
+    try {
+      await api<{ status: string }>(`/documents/${documentId}`, { method: "DELETE" });
+      setDocuments((items) => items.filter((item) => item.id !== documentId));
+      setNotice("Document deletion was queued.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not delete document");
+    }
+  }
+
   async function refreshJob() {
     if (!authenticated || !uploadJob) return;
     try {
@@ -460,7 +471,7 @@ export default function Workspace() {
           <section className="panel-card section-card" id="documents">
             <div className="panel-heading"><div><h2>Documents</h2><p>Upload supported files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
             {uploadJob && <div className="job-status"><span>Latest ingestion: <strong>{uploadJob.status}</strong>{uploadJob.error_message ? ` — ${uploadJob.error_message}` : ""}</span><button className="secondary-button" onClick={refreshJob}>Refresh status</button></div>}
-            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button></div></div>)}</div>}
+            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button><button className="small-link danger-link" onClick={() => void deleteDocument(item.id, item.title)}>Delete</button></div></div>)}</div>}
           </section>
 
           <section className="panel-card section-card" id="search">
