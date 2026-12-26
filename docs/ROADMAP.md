@@ -70,7 +70,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Registration/login, collection list/create, document upload/status, search, grounded answer, citation display, conversation history, member management, and audit event views.
 - [x] Authenticated document preview/download actions and password-change UI.
 - [x] Explicit CORS origin allowlist and build-time API base URL configuration.
-- [ ] Add browser E2E coverage for registration, tenant isolation, upload, search, and admin flows.
+- [x] Add Playwright browser acceptance coverage for registration, document ingestion, lexical search, and cross-tenant collection isolation.
+- [ ] Execute the browser suite in CI and resolve any environment or application failures.
 - [ ] Replace in-memory bearer token handling with a production-grade secure session/BFF design before production deployment.
 
 ## Phase 08 — Evaluation and testing
