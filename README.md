@@ -90,7 +90,7 @@ EnterpriseRAG aims to provide a controlled knowledge interface where users can a
 | Evaluation | Retrieval metrics, citation checks, answer faithfulness review, regression datasets |
 
 ## Architecture
-The system is organized around replaceable API/application, document pipeline, retrieval, answering, persistence, and governance boundaries. See [Architecture](docs/ARCHITECTURE.md), [Product Specification](docs/PRODUCT_SPEC.md), [Roadmap](docs/ROADMAP.md), and the [Production Deployment and Recovery Runbook](docs/PRODUCTION_RUNBOOK.md).
+The system is organized around replaceable API/application, document pipeline, retrieval, answering, persistence, and governance boundaries. See [Architecture](docs/ARCHITECTURE.md), [Product Specification](docs/PRODUCT_SPEC.md), [Roadmap](docs/ROADMAP.md), the [Production Deployment and Recovery Runbook](docs/PRODUCTION_RUNBOOK.md), and the [Release Checklist](docs/RELEASE_CHECKLIST.md).
 
 ## Development principles
 1. Keep provider-specific code behind explicit interfaces.
