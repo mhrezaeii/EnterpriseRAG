@@ -57,7 +57,6 @@ async def login(payload: LoginRequest, session: SessionDep):
     return TokenResponse(access_token=token, expires_in=settings.access_token_expire_minutes * 60)
 
 
-
 @router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
 async def change_password(payload: ChangePasswordRequest, session: SessionDep, context: TenantDep) -> Response:
     user = await session.scalar(select(User).where(User.id == context.user_id).with_for_update())
