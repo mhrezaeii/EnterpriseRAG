@@ -17,11 +17,11 @@ def verify_password(password: str, hashed_password: str) -> bool:
     return password_hash.verify(password, hashed_password)
 
 
-def create_access_token(*, user_id: str, tenant_id: str) -> str:
+def create_access_token(*, user_id: str, tenant_id: str, auth_version: int = 0) -> str:
     settings = get_settings()
     expires = datetime.now(timezone.utc) + timedelta(minutes=settings.access_token_expire_minutes)
     return jwt.encode(
-        {"sub": user_id, "tid": tenant_id, "exp": expires, "iat": datetime.now(timezone.utc)},
+        {"sub": user_id, "tid": tenant_id, "ver": auth_version, "exp": expires, "iat": datetime.now(timezone.utc)},
         settings.secret_key,
         algorithm=settings.jwt_algorithm,
     )
