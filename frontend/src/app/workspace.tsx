@@ -120,6 +120,7 @@ export default function Workspace() {
       if (active) {
         setError(reason instanceof Error ? reason.message : "Could not load workspace");
         setToken("");
+        setSelectedCollectionId("");
       }
     });
     return () => { active = false; };
@@ -294,6 +295,7 @@ export default function Workspace() {
       setMembers((items) => items.filter((item) => item.user_id !== userId));
       if (memberEmail.toLowerCase() === email.toLowerCase()) {
         setToken("");
+        setSelectedCollectionId("");
         setCollections([]);
         setDocuments([]);
         setConversations([]);
@@ -334,6 +336,15 @@ export default function Workspace() {
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       });
       setToken("");
+      setSelectedCollectionId("");
+      setCollections([]);
+      setDocuments([]);
+      setConversations([]);
+      setMembers([]);
+      setAuditEvents([]);
+      setActiveConversation(null);
+      setSearchResult(null);
+      setAnswerResult(null);
       setCurrentPassword("");
       setNewPassword("");
       setNotice("Password changed. All existing sessions were revoked; please sign in again.");
@@ -399,7 +410,7 @@ export default function Workspace() {
         </nav>
         <div className="sidebar-bottom">
           <div className="tenant-card"><span className="tenant-avatar">U</span><div><strong>{email}</strong><small>Authenticated workspace</small></div></div>
-          <button className="signout-button" onClick={() => { setToken(""); setCollections([]); setDocuments([]); setConversations([]); setMembers([]); setAuditEvents([]); setActiveConversation(null); setSearchResult(null); setAnswerResult(null); }}>Sign out</button>
+          <button className="signout-button" onClick={() => { setToken(""); setSelectedCollectionId(""); setCollections([]); setDocuments([]); setConversations([]); setMembers([]); setAuditEvents([]); setActiveConversation(null); setSearchResult(null); setAnswerResult(null); }}>Sign out</button>
         </div>
       </aside>
 
