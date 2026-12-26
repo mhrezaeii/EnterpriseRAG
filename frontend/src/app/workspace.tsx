@@ -142,7 +142,7 @@ export default function Workspace() {
       return;
     }
     let active = true;
-    api<Document[]>(`/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`)
+    api<DocumentItem[]>(`/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`)
       .then((items) => { if (active) setDocuments(items); })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load documents"); });
     return () => { active = false; };
