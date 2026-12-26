@@ -110,4 +110,4 @@ The current implementation adds the following controls to the initial baseline:
 
 These controls are covered by unit/regression tests added to the repository. They still require execution in CI and expansion with database-backed cross-tenant cases, adversarial model tests, and a production-like deployment review.
 
-The system does not currently implement email invitations, password recovery, MFA, rate limiting, distributed metrics/traces, or a secure HttpOnly-cookie/BFF browser session. These are explicit residual risks and release blockers where applicable.
+The system does not currently implement external email invitations, password recovery, MFA, rate limiting, or distributed metrics/traces. Browser sessions now use a same-origin BFF with HttpOnly/SameSite cookies and Origin checks, but this design still needs independent CSRF/session testing and production cookie/TLS review. These are explicit residual risks and release blockers where applicable.
