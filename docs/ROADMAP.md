@@ -101,7 +101,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Document production configuration, readiness checks, and recovery procedures in a runbook.
 - [x] Add an automated PostgreSQL backup/restore smoke drill to the full-stack CI workflow.
 - [ ] Confirm successful CI recovery drill and define object-storage backup, retention, and off-site recovery policy.
-- [ ] Add production metrics/traces, alerting, rate limits, and deployment-specific secret management.
+- [x] Add opt-in authenticated Prometheus API request counters and latency histograms with bounded route labels.
+- [ ] Add worker metrics, distributed traces, alerting, ingress rate limits, and deployment-specific secret management.
 - [x] Configure scheduled CodeQL analysis for Python/TypeScript and Dependabot updates for Python, npm, Docker, and GitHub Actions.
 - [ ] Execute and review CodeQL/dependency/container/secret scan findings; complete threat-model review.
 - [ ] Run clean production-like install, load tests, demo, and release checklist.
