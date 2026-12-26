@@ -38,6 +38,15 @@ jobs:
       - name: Run browser acceptance tests
         working-directory: frontend
         run: npm run test:e2e
+      - name: Verify PostgreSQL backup and restore
+        run: |
+          bash scripts/backup-postgres.sh
+          backup_file="$(find backups -maxdepth 1 -type f -name '*.dump' | head -n 1)"
+          test -n "$backup_file"
+          docker compose stop api ingestion-worker
+          RESTORE_CONFIRM=YES bash scripts/restore-postgres.sh "$backup_file"
+          docker compose up --detach --wait --wait-timeout 240
+          curl --fail http://localhost:8000/health/ready
       - name: Collect deployment logs on failure
         if: failure()
         run: |
