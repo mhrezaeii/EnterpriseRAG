@@ -1,8 +1,16 @@
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
 import pytest
+from fastapi import HTTPException
+from fastapi.security import HTTPAuthorizationCredentials
 from pydantic import ValidationError
 
 from app.core.config import DEFAULT_DEVELOPMENT_SECRET, Settings
+from app.api.dependencies import TenantContext, get_tenant_context
+from app.api.auth import change_password
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
+from app.schemas.auth import ChangePasswordRequest
 
 
 def test_password_hash_verifies_only_original_password() -> None:
@@ -17,6 +25,12 @@ def test_access_token_contains_user_and_tenant_claims() -> None:
     claims = decode_access_token(token)
     assert claims["sub"] == "user-123"
     assert claims["tid"] == "tenant-456"
+    assert claims["ver"] == 0
+
+
+def test_access_token_preserves_auth_version() -> None:
+    token = create_access_token(user_id="user-123", tenant_id="tenant-456", auth_version=7)
+    assert decode_access_token(token)["ver"] == 7
 
 
 def test_development_settings_keep_local_default_secret() -> None:
@@ -37,3 +51,82 @@ def test_production_rejects_short_secret() -> None:
 def test_production_accepts_unique_strong_secret() -> None:
     settings = Settings(environment="production", secret_key="production-secret-material-unique-123")
     assert settings.secret_key == "production-secret-material-unique-123"
+
+
+
+@pytest.mark.asyncio
+async def test_tenant_context_rejects_access_token_after_password_change() -> None:
+    tenant_id, user_id = uuid.uuid4(), uuid.uuid4()
+    token = create_access_token(user_id=str(user_id), tenant_id=str(tenant_id), auth_version=1)
+    session = SimpleNamespace(
+        scalar=AsyncMock(
+            side_effect=[
+                SimpleNamespace(role="member"),
+                SimpleNamespace(auth_version=2),
+            ]
+        )
+    )
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials=token)
+
+    with pytest.raises(HTTPException) as error:
+        await get_tenant_context(credentials, session)
+
+    assert error.value.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_password_change_updates_hash_and_revokes_existing_tokens(monkeypatch) -> None:
+    context = TenantContext(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), role="member")
+    user = SimpleNamespace(id=context.user_id, password_hash="old-hash", auth_version=3)
+    session = SimpleNamespace(scalar=AsyncMock(return_value=user), add=Mock(), commit=AsyncMock())
+    monkeypatch.setattr("app.api.auth.verify_password", Mock(side_effect=[True, False]))
+    monkeypatch.setattr("app.api.auth.hash_password", Mock(return_value="new-hash"))
+
+    response = await change_password(
+        ChangePasswordRequest(current_password="old-password", new_password="new-password-strong"),
+        session,
+        context,
+    )
+
+    assert response.status_code == 204
+    assert user.password_hash == "new-hash"
+    assert user.auth_version == 4
+    session.commit.assert_awaited_once()
+    audit_event = session.add.call_args.args[0]
+    assert audit_event.action == "user.password_changed"
+
+
+@pytest.mark.asyncio
+async def test_password_change_rejects_incorrect_current_password(monkeypatch) -> None:
+    context = TenantContext(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), role="member")
+    user = SimpleNamespace(id=context.user_id, password_hash="old-hash", auth_version=0)
+    session = SimpleNamespace(scalar=AsyncMock(return_value=user), add=Mock(), commit=AsyncMock())
+    monkeypatch.setattr("app.api.auth.verify_password", Mock(return_value=False))
+
+    with pytest.raises(HTTPException) as error:
+        await change_password(
+            ChangePasswordRequest(current_password="wrong-password", new_password="new-password-strong"),
+            session,
+            context,
+        )
+
+    assert error.value.status_code == 400
+    session.commit.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_password_change_rejects_reusing_current_password(monkeypatch) -> None:
+    context = TenantContext(tenant_id=uuid.uuid4(), user_id=uuid.uuid4(), role="member")
+    user = SimpleNamespace(id=context.user_id, password_hash="old-hash", auth_version=0)
+    session = SimpleNamespace(scalar=AsyncMock(return_value=user), add=Mock(), commit=AsyncMock())
+    monkeypatch.setattr("app.api.auth.verify_password", Mock(return_value=True))
+
+    with pytest.raises(HTTPException) as error:
+        await change_password(
+            ChangePasswordRequest(current_password="same-password", new_password="same-password"),
+            session,
+            context,
+        )
+
+    assert error.value.status_code == 400
+    session.commit.assert_not_awaited()
