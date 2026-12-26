@@ -23,6 +23,8 @@ services:
       ENVIRONMENT: ${ENVIRONMENT:-development}
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       CORS_ALLOWED_ORIGINS: '${CORS_ALLOWED_ORIGINS:-["http://localhost:3000"]}'
+      METRICS_ENABLED: ${METRICS_ENABLED:-false}
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
       SECRET_KEY: ${SECRET_KEY:-local-development-secret-change-before-deploy-32chars}
       STORAGE_PATH: /data/documents
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
