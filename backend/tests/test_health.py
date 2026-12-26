@@ -34,6 +34,14 @@ def _mock_engine(applied_heads: list[str], statements: list[str]):
     return Engine()
 
 
+
+
+def test_migration_heads_include_current_auth_version_revision() -> None:
+    from app.core.health import migration_heads
+
+    assert migration_heads() == {"0011_user_auth_version"}
+
+
 @pytest.mark.asyncio
 async def test_database_readiness_checks_database_and_migration_heads(monkeypatch) -> None:
     from app.core import health
