@@ -151,6 +151,8 @@ async def lexical_search(
 
 
 def rerank_chunks(candidates: list[RetrievedChunk], ranked_indices: list[int], limit: int) -> list[RetrievedChunk]:
+    if limit <= 0 or not candidates:
+        return []
     seen: set[int] = set()
     selected = []
     for index in ranked_indices:
