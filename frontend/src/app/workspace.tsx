@@ -1,0 +1,321 @@
+"use client";
+
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
+
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
+
+type Collection = { id: string; name: string; slug: string; description: string | null };
+type DocumentItem = { id: string; collection_id: string; title: string; status: string; created_at: string };
+type IngestionJob = { id: string; document_id: string; status: string; error_message: string | null };
+type Conversation = { id: string; title: string; message_count: number; updated_at: string };
+type Citation = { source_id: string; document_title: string | null; source_filename: string | null; page_start: number | null; page_end: number | null };
+type SearchHit = { chunk_id: string; document_title: string | null; source_filename: string | null; content: string; score: number; page_start: number | null; page_end: number | null };
+type SearchResult = { mode: string; diagnostics: { total_ms: number; reranked: boolean }; results: SearchHit[] };
+type AnswerResult = { answer: string; abstained: boolean; reason: string | null; citations: Citation[]; conversation_id: string };
+
+async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+  const headers = new Headers(init.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  if (response.status === 204) return undefined as T;
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.detail ?? `Request failed (${response.status})`);
+  return payload as T;
+}
+
+export default function Workspace() {
+  const [token, setToken] = useState("");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [tenantId, setTenantId] = useState("");
+  const [displayName, setDisplayName] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [organizationSlug, setOrganizationSlug] = useState("");
+  const [registerMode, setRegisterMode] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [collections, setCollections] = useState<Collection[]>([]);
+  const [selectedCollectionId, setSelectedCollectionId] = useState("");
+  const [documents, setDocuments] = useState<DocumentItem[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [collectionName, setCollectionName] = useState("");
+  const [collectionSlug, setCollectionSlug] = useState("");
+  const [uploadJob, setUploadJob] = useState<IngestionJob | null>(null);
+  const [query, setQuery] = useState("");
+  const [searchResult, setSearchResult] = useState<SearchResult | null>(null);
+  const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
+  const [activeConversation, setActiveConversation] = useState<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] } | null>(null);
+
+  async function signIn(nextTenantId = tenantId) {
+    const result = await fetch(`${API_BASE}/auth/login`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, password, tenant_id: nextTenantId }),
+    });
+    const payload = await result.json().catch(() => ({}));
+    if (!result.ok) throw new Error(payload.detail ?? "Sign in failed");
+    setToken(payload.access_token);
+    setTenantId(nextTenantId);
+    setError("");
+    setNotice("Signed in. Your session is held in memory and will end when this page is refreshed.");
+  }
+
+  async function submitAuth(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      if (registerMode) {
+        const response = await fetch(`${API_BASE}/auth/register`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email,
+            password,
+            display_name: displayName,
+            organization_name: organizationName,
+            organization_slug: organizationSlug,
+          }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.detail ?? "Registration failed");
+        await signIn(payload.tenant_id);
+      } else {
+        await signIn();
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Authentication failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    Promise.all([
+      api<Collection[]>("/collections", token),
+      api<Conversation[]>("/conversations", token),
+    ]).then(([nextCollections, nextConversations]) => {
+      if (!active) return;
+      setCollections(nextCollections);
+      setConversations(nextConversations);
+      setSelectedCollectionId((current) => current || nextCollections[0]?.id || "");
+    }).catch((reason) => {
+      if (active) {
+        setError(reason instanceof Error ? reason.message : "Could not load workspace");
+        setToken("");
+      }
+    });
+    return () => { active = false; };
+  }, [token]);
+
+  useEffect(() => {
+    if (!token || !selectedCollectionId) {
+      setDocuments([]);
+      return;
+    }
+    let active = true;
+    api<Document[]>(`/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`, token)
+      .then((items) => { if (active) setDocuments(items); })
+      .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load documents"); });
+    return () => { active = false; };
+  }, [token, selectedCollectionId]);
+
+  async function createCollection(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      const created = await api<Collection>("/collections", token, {
+        method: "POST",
+        body: JSON.stringify({ name: collectionName, slug: collectionSlug, description: "" }),
+      });
+      setCollections((items) => [created, ...items]);
+      setSelectedCollectionId(created.id);
+      setCollectionName("");
+      setCollectionSlug("");
+      setNotice("Collection created.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not create collection");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function uploadDocument(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file || !token || !selectedCollectionId) return;
+    setBusy(true);
+    setError("");
+    const body = new FormData();
+    body.append("file", file);
+    try {
+      const result = await api<{ document: DocumentItem; job: IngestionJob }>(
+        `/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`, token, { method: "POST", body }
+      );
+      setDocuments((items) => [result.document, ...items]);
+      setUploadJob(result.job);
+      setNotice("Document uploaded. Ingestion is queued.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Upload failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function refreshJob() {
+    if (!token || !uploadJob) return;
+    try {
+      const job = await api<IngestionJob>(`/documents/jobs/${uploadJob.id}`, token);
+      setUploadJob(job);
+      setDocuments((items) => items.map((item) => item.id === job.document_id ? { ...item, status: job.status === "completed" ? "ready" : job.status } : item));
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not refresh ingestion status");
+    }
+  }
+
+  async function runSearch(answerMode: boolean) {
+    if (!token || !selectedCollectionId || !query.trim()) return;
+    setBusy(true);
+    setError("");
+    setSearchResult(null);
+    setAnswerResult(null);
+    try {
+      if (answerMode) {
+        const result = await api<AnswerResult>("/answers", token, {
+          method: "POST",
+          body: JSON.stringify({ query, collection_ids: [selectedCollectionId], limit: 10 }),
+        });
+        setAnswerResult(result);
+        setConversations((items) => [{ id: result.conversation_id, title: query.slice(0, 80), message_count: 2, updated_at: new Date().toISOString() }, ...items.filter((item) => item.id !== result.conversation_id)]);
+      } else {
+        const result = await api<SearchResult>("/search", token, {
+          method: "POST",
+          body: JSON.stringify({ query, collection_ids: [selectedCollectionId], limit: 10 }),
+        });
+        setSearchResult(result);
+      }
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Search failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function openConversation(id: string) {
+    if (!token) return;
+    try {
+      const detail = await api<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] }>(`/conversations/${id}`, token);
+      setActiveConversation(detail);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not load conversation");
+    }
+  }
+
+  if (!token) {
+    return (
+      <main className="auth-shell">
+        <section className="auth-card">
+          <div className="brand auth-brand"><div className="brand-mark">E</div><div><strong>EnterpriseRAG</strong><span>KNOWLEDGE WORKSPACE</span></div></div>
+          <div className="eyebrow">SECURE ORGANIZATIONAL KNOWLEDGE</div>
+          <h1>{registerMode ? "Create your workspace" : "Welcome back."}</h1>
+          <p className="auth-intro">Access private documents, search authorized collections, and get evidence-linked answers.</p>
+          <form onSubmit={submitAuth} className="form-stack">
+            <label>Email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
+            <label>Password<input type="password" required minLength={registerMode ? 12 : 1} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={registerMode ? "new-password" : "current-password"} /></label>
+            {!registerMode && <label>Organization ID<input required value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="UUID from your organization administrator" /></label>}
+            {registerMode && <>
+              <label>Your name<input required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
+              <label>Organization name<input required value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} /></label>
+              <label>Organization slug<input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" value={organizationSlug} onChange={(event) => setOrganizationSlug(event.target.value)} /></label>
+            </>}
+            <button className="primary-button full-button" disabled={busy}>{busy ? "Please wait…" : registerMode ? "Create account" : "Sign in"}</button>
+          </form>
+          <button className="text-button" type="button" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>
+            {registerMode ? "Already registered? Sign in" : "Create a new organization"}
+          </button>
+          {error && <p className="error-message" role="alert">{error}</p>}
+          <p className="session-note">Access token is kept in memory only. Refreshing this page signs you out.</p>
+        </section>
+      </main>
+    );
+  }
+
+  return (
+    <main className="workspace live-workspace">
+      <aside className="sidebar">
+        <div className="brand"><div className="brand-mark">E</div><div><strong>EnterpriseRAG</strong><span>KNOWLEDGE WORKSPACE</span></div></div>
+        <div className="workspace-label">WORKSPACE</div>
+        <nav aria-label="Main navigation">
+          <a className="nav-item active" href="#overview"><span>▦</span> Overview</a>
+          <a className="nav-item" href="#collections"><span>▤</span> Collections</a>
+          <a className="nav-item" href="#documents"><span>▧</span> Documents</a>
+          <a className="nav-item" href="#search"><span>⌕</span> Search & answers</a>
+          <a className="nav-item" href="#history"><span>◷</span> History</a>
+        </nav>
+        <div className="sidebar-bottom">
+          <div className="tenant-card"><span className="tenant-avatar">U</span><div><strong>{email}</strong><small>Authenticated workspace</small></div></div>
+          <button className="signout-button" onClick={() => { setToken(""); setCollections([]); setDocuments([]); setConversations([]); setActiveConversation(null); }}>Sign out</button>
+        </div>
+      </aside>
+
+      <section className="main-panel" id="overview">
+        <header className="topbar"><div className="breadcrumbs">Workspace <span>/</span> Overview</div><div className="topbar-actions"><span className="environment"><i className="live-dot" /> LIVE API</span><div className="user-avatar">U</div></div></header>
+        <div className="content">
+          <div className="eyebrow">KNOWLEDGE OPERATIONS</div>
+          <div className="page-heading"><div><h1>Your knowledge, connected.</h1><p>Manage permission-aware collections and retrieve evidence from your documents.</p></div><label className="primary-button upload-button">＋ Add documents<input type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.markdown" onChange={uploadDocument} disabled={busy || !selectedCollectionId} /></label></div>
+          {notice && <div className="success-notice" role="status">{notice}</div>}
+          {error && <div className="error-notice" role="alert">{error}</div>}
+          <div className="stats-grid">
+            <article className="stat-card"><div className="stat-top"><span>Collections</span><span className="stat-icon">▤</span></div><strong>{collections.length}</strong><small>Visible to this account</small></article>
+            <article className="stat-card"><div className="stat-top"><span>Documents</span><span className="stat-icon">▧</span></div><strong>{documents.length}</strong><small>In selected collection</small></article>
+            <article className="stat-card"><div className="stat-top"><span>Conversations</span><span className="stat-icon">◷</span></div><strong>{conversations.length}</strong><small>Your saved history</small></article>
+            <article className="stat-card"><div className="stat-top"><span>API session</span><span className="stat-icon">✓</span></div><strong>Active</strong><small>Token held in memory</small></article>
+          </div>
+
+          <div className="section-heading" id="collections"><div><h2>Knowledge collections</h2><p>Only collections authorized for your active organization are listed.</p></div></div>
+          <div className="workspace-grid">
+            <section className="panel-card">
+              <div className="panel-heading"><div><h2>Collections</h2><p>Select a collection to manage its documents.</p></div></div>
+              <label className="field-label">Active collection<select value={selectedCollectionId} onChange={(event) => setSelectedCollectionId(event.target.value)}><option value="">Select a collection</option>{collections.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <div className="collection-list">{collections.map((item) => <button key={item.id} className={selectedCollectionId === item.id ? "collection-row selected" : "collection-row"} onClick={() => setSelectedCollectionId(item.id)}><span className="collection-icon">▤</span><span><strong>{item.name}</strong><small>{item.slug}</small></span><span className="row-arrow">→</span></button>)}</div>
+            </section>
+            <section className="panel-card">
+              <div className="panel-heading"><div><h2>Create collection</h2><p>Owner/admin permission is required by the API.</p></div></div>
+              <form className="form-stack compact-form" onSubmit={createCollection}>
+                <label>Collection name<input required maxLength={160} value={collectionName} onChange={(event) => setCollectionName(event.target.value)} /></label>
+                <label>URL slug<input required pattern="[a-z0-9]+(?:-[a-z0-9]+)*" maxLength={80} value={collectionSlug} onChange={(event) => setCollectionSlug(event.target.value)} placeholder="company-policies" /></label>
+                <button className="secondary-button" disabled={busy}>Create collection</button>
+              </form>
+            </section>
+          </div>
+
+          <section className="panel-card section-card" id="documents">
+            <div className="panel-heading"><div><h2>Documents</h2><p>Upload supported files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
+            {uploadJob && <div className="job-status"><span>Latest ingestion: <strong>{uploadJob.status}</strong>{uploadJob.error_message ? ` — ${uploadJob.error_message}` : ""}</span><button className="secondary-button" onClick={refreshJob}>Refresh status</button></div>}
+            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><a className="small-link" href={`${API_BASE}/documents/${item.id}/preview`} onClick={(event) => { event.preventDefault(); setError("Preview is available through an authenticated API request; use Download or the API client until the secure preview viewer is added."); }}>Preview</a></div>)}</div>}
+          </section>
+
+          <section className="panel-card section-card" id="search">
+            <div className="panel-heading"><div><h2>Search and grounded answers</h2><p>Search uses your authorized collection scope. Answers require a configured generation provider.</p></div></div>
+            <label className="field-label">Question<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What is our document retention policy?" onKeyDown={(event) => { if (event.key === "Enter") void runSearch(false); }} /></label>
+            <div className="action-row"><button className="secondary-button" disabled={busy || !selectedCollectionId} onClick={() => void runSearch(false)}>Search evidence</button><button className="primary-button" disabled={busy || !selectedCollectionId} onClick={() => void runSearch(true)}>Generate grounded answer</button></div>
+            {searchResult && <div className="result-block"><div className="result-meta">Mode: {searchResult.mode} · {searchResult.results.length} results · {searchResult.diagnostics.total_ms.toFixed(1)} ms · Reranked: {String(searchResult.diagnostics.reranked)}</div>{searchResult.results.map((hit) => <article className="evidence-card" key={hit.chunk_id}><strong>{hit.document_title ?? hit.source_filename ?? "Source"}</strong><small>{hit.source_filename} · pages {hit.page_start ?? "—"}–{hit.page_end ?? "—"}</small><p>{hit.content}</p></article>)}</div>}
+            {answerResult && <div className="answer-card"><div className="result-meta">{answerResult.abstained ? `Abstained: ${answerResult.reason ?? "insufficient evidence"}` : "Grounded answer"}</div><p>{answerResult.answer || "No answer was produced."}</p>{answerResult.citations.map((citation) => <div className="citation-row" key={citation.source_id}><strong>[{citation.source_id}]</strong> {citation.document_title ?? citation.source_filename} · pages {citation.page_start ?? "—"}–{citation.page_end ?? "—"}</div>)}</div>}
+          </section>
+
+          <section className="panel-card section-card" id="history">
+            <div className="panel-heading"><div><h2>Conversation history</h2><p>Saved conversations are private to the authenticated user in this tenant.</p></div></div>
+            <div className="history-layout"><div className="history-list">{conversations.map((item) => <button className="history-item" key={item.id} onClick={() => void openConversation(item.id)}><strong>{item.title}</strong><small>{item.message_count} messages</small></button>)}</div>{activeConversation && <div className="conversation-view"><h3>{activeConversation.title}</h3>{activeConversation.messages.map((message, index) => <article className="message-card" key={index}><strong>{message.role}</strong><p>{message.content}</p>{message.citations?.map((citation) => <small key={citation.source_id}>[{citation.source_id}] {citation.document_title ?? citation.source_filename}</small>)}</article>)}</div>}</div>
+          </section>
+          <footer className="footer"><span>EnterpriseRAG</span><span>Evidence first. Access controlled. Built for organizations.</span></footer>
+        </div>
+      </section>
+    </main>
+  );
+}
