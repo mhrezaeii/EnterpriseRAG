@@ -29,6 +29,10 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   }
   const encodedPath = path.map((segment) => encodeURIComponent(segment)).join("/");
   const target = `${API_BASE}/${encodedPath}${request.nextUrl.search}`;
+  const body = method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer();
+  if (body && body.byteLength > 12 * 1024 * 1024) {
+    return NextResponse.json({ detail: "Request exceeds the BFF size limit" }, { status: 413 });
+  }
   const headers = new Headers();
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("Content-Type", contentType);
@@ -41,7 +45,7 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
     upstream = await fetch(target, {
       method,
       headers,
-      body: method === "GET" || method === "HEAD" ? undefined : await request.arrayBuffer(),
+      body,
       cache: "no-store",
     });
   } catch {
