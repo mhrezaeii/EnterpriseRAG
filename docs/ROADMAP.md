@@ -63,7 +63,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Owner/admin enrollment of already-registered users into a tenant, with role boundaries and audit recording.
 - [x] Secure text/Markdown preview with authorization checks, bounded size, UTF-8 validation, safe response headers, and temporary-file cleanup.
 - [x] Fail-closed grounded-output schema and citation validation; retrieved evidence and conversation history are explicitly untrusted.
-- [ ] Complete database-backed cross-tenant/collection preview and download regression coverage, adversarial model evaluation, and remaining account lifecycle operations.
+- [x] Add PostgreSQL integration tests for cross-tenant document IDs, collection read grants, preview, download, and temporary-file cleanup.
+- [ ] Complete adversarial model evaluation and remaining account lifecycle operations (external email invitations, recovery, and MFA).
 
 ## Phase 07 — Frontend
 **Status: In progress — authenticated API-connected workspace implemented; browser E2E and session hardening remain**
