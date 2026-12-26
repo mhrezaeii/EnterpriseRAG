@@ -1,7 +1,12 @@
 import uuid
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr
+from pydantic import BaseModel, ConfigDict, EmailStr, Field
+
+
+class MembershipCreate(BaseModel):
+    email: EmailStr
+    role: Literal["admin", "member"] = "member"
 
 
 class MembershipRoleUpdate(BaseModel):
