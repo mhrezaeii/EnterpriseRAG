@@ -1,3 +1,5 @@
+from types import SimpleNamespace
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -7,9 +9,10 @@ from app.main import app
 client = TestClient(app)
 
 
-@pytest.mark.asyncio
-async def test_database_readiness_executes_probe(monkeypatch) -> None:
-    from app.core import health
+def _mock_engine(applied_heads: list[str], statements: list[str]):
+    class Result:
+        def scalars(self):
+            return SimpleNamespace(all=lambda: applied_heads)
 
     class Connection:
         async def __aenter__(self):
@@ -19,14 +22,39 @@ async def test_database_readiness_executes_probe(monkeypatch) -> None:
             return None
 
         async def execute(self, statement):
-            assert str(statement) == "SELECT 1"
+            statements.append(str(statement))
+            if str(statement) == "SELECT version_num FROM alembic_version":
+                return Result()
+            return None
 
     class Engine:
         def connect(self):
             return Connection()
 
-    monkeypatch.setattr(health, "engine", Engine())
+    return Engine()
+
+
+@pytest.mark.asyncio
+async def test_database_readiness_checks_database_and_migration_heads(monkeypatch) -> None:
+    from app.core import health
+
+    statements: list[str] = []
+    monkeypatch.setattr(health, "engine", _mock_engine(["0011_user_auth_version"], statements))
+    monkeypatch.setattr(health, "migration_heads", lambda: {"0011_user_auth_version"})
+
     assert await health.database_is_ready() is True
+    assert statements == ["SELECT 1", "SELECT version_num FROM alembic_version"]
+
+
+@pytest.mark.asyncio
+async def test_database_readiness_fails_when_migrations_are_out_of_date(monkeypatch) -> None:
+    from app.core import health
+
+    statements: list[str] = []
+    monkeypatch.setattr(health, "engine", _mock_engine(["0010_audit_events"], statements))
+    monkeypatch.setattr(health, "migration_heads", lambda: {"0011_user_auth_version"})
+
+    assert await health.database_is_ready() is False
 
 
 @pytest.mark.asyncio
@@ -80,7 +108,20 @@ def test_request_id_is_returned_and_invalid_values_are_replaced() -> None:
     response = client.get("/health/live", headers={"X-Request-ID": "trace-123"})
     assert response.headers["X-Request-ID"] == "trace-123"
 
-    invalid = client.get("/health/live", headers={"X-Request-ID": "bad value\n"})
+    invalid = client.get("/health/live", headers={"X-Request-ID": "bad value\\n"})
     assert invalid.status_code == 200
-    assert invalid.headers["X-Request-ID"] != "bad value\n"
+    assert invalid.headers["X-Request-ID"] != "bad value\\n"
     assert len(invalid.headers["X-Request-ID"]) == 36
+
+
+def test_cors_preflight_allows_configured_frontend_origin() -> None:
+    response = client.options(
+        "/api/v1/auth/login",
+        headers={
+            "Origin": "http://localhost:3000",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:3000"
