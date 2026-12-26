@@ -15,6 +15,7 @@ class Settings(BaseSettings):
     environment: str = "development"
     log_level: str = "INFO"
     api_v1_prefix: str = "/api/v1"
+    cors_allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:3000"])
     database_url: str = "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
     secret_key: str = DEFAULT_DEVELOPMENT_SECRET
     jwt_algorithm: str = "HS256"
