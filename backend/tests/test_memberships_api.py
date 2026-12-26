@@ -33,7 +33,6 @@ def test_membership_role_update_rejects_unknown_roles(role: str) -> None:
         MembershipRoleUpdate(role=role)
 
 
-
 def test_membership_create_accepts_existing_user_roles() -> None:
     assert MembershipCreate(email="member@example.com").role == "member"
     assert MembershipCreate(email="admin@example.com", role="admin").role == "admin"
@@ -42,7 +41,6 @@ def test_membership_create_accepts_existing_user_roles() -> None:
 def test_membership_create_rejects_owner_assignment() -> None:
     with pytest.raises(ValidationError):
         MembershipCreate(email="new-owner@example.com", role="owner")
-
 
 
 @pytest.mark.asyncio
