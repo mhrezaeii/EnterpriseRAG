@@ -117,3 +117,11 @@ kbd{margin-left:auto;border:1px solid #e4e9e5;border-radius:4px;padding:3px 5px;
 .signout-button{margin-top:10px;width:100%;border:1px solid #345447;background:transparent;color:#c5d8cd;border-radius:7px;padding:9px;font-size:10px;cursor:pointer}
 @media(max-width:900px){.workspace-grid{grid-template-columns:1fr}.history-layout{grid-template-columns:1fr}}
 @media(max-width:760px){.auth-card{padding:24px}.data-row{align-items:flex-start;flex-wrap:wrap}.data-main{min-width:calc(100% - 55px)}.document-actions{width:100%;padding-left:42px}}
+
+.admin-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.subheading{font-family:Manrope,sans-serif;font-size:12px;margin:0 0 10px}
+.member-row,.audit-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid #edf1ed}
+.member-row strong,.audit-row strong{display:block;font-size:10px}.member-row small,.audit-row small{display:block;font-size:9px;color:#8b978f;margin-top:3px}
+.member-row select{border:1px solid #e0e8e1;border-radius:6px;padding:6px;font-size:10px;background:#fff;color:#42534a}
+.audit-section{margin-top:22px}.muted-copy{font-size:10px;color:#8b978f}
+@media(max-width:900px){.admin-grid{grid-template-columns:1fr}}
