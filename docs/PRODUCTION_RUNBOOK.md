@@ -1,0 +1,68 @@
+# EnterpriseRAG — Production Deployment and Recovery Runbook
+
+**Status:** Operational baseline; this is not a production-readiness certification.
+
+## 1. Required deployment configuration
+
+1. Copy the repository-root `.env.example` to `.env`.
+2. Replace every placeholder. Use a unique random `SECRET_KEY` of at least 32 characters and a database password of at least 16 characters.
+3. Set `ENVIRONMENT=production`.
+4. Set `DATABASE_URL` to the URL-encoded credentials and database host used by the Compose PostgreSQL service.
+5. Set `CORS_ALLOWED_ORIGINS` to a JSON array containing only explicit HTTPS browser origins.
+6. Set `NEXT_PUBLIC_API_BASE_URL` to the public API URL ending in `/api/v1`. It is a Next.js build-time value.
+7. Configure TLS termination, firewall rules, provider credentials, S3-compatible storage, and external secret management outside this Compose file.
+
+The application rejects the built-in development signing secret, common placeholder secrets, weak/default database passwords, and non-HTTPS production CORS origins.
+
+## 2. Start and verify
+
+```bash
+docker compose config --quiet
+docker compose up --build --detach --wait
+docker compose ps
+curl --fail https://api.example.com/health/live
+curl --fail https://api.example.com/health/ready
+```
+
+Readiness returns success only when PostgreSQL is reachable and the database's applied Alembic revisions exactly match the migration heads shipped with the application.
+
+The API and web runtime containers run as non-root users. Keep PostgreSQL and object-storage ports private; do not expose database ports to the public internet.
+
+## 3. Backups
+
+Create a custom-format database backup:
+
+```bash
+bash scripts/backup-postgres.sh
+```
+
+The script writes into `./backups` by default, creates the directory with restrictive permissions, and uses `pg_dump --format=custom`. Encrypt backups at rest, copy them to an independent location, define retention, and restrict access. The script does not back up S3-compatible document objects; configure versioning/replication or a separate object-storage backup policy.
+
+## 4. Restore
+
+Restore is destructive. First stop API and worker writes, select and verify the backup, and confirm the target database. Then:
+
+```bash
+RESTORE_CONFIRM=YES bash scripts/restore-postgres.sh ./backups/enterprise_rag_YYYYMMDDTHHMMSSZ.dump
+```
+
+After restore:
+- Run `docker compose up --detach` and verify `/health/ready`.
+- Verify tenant, collection, document, membership, and audit counts.
+- Verify object-storage references and sample document downloads.
+- Run a tenant-scoped search and verify citations.
+- Record the recovery timestamp and any data loss window.
+
+A successful command is not proof of a successful disaster-recovery exercise. Perform and document a restore drill before production use.
+
+## 5. Security and operational limitations
+
+- Browser access tokens are currently held in client memory; page refresh signs the user out. A secure HttpOnly-cookie/BFF session design is still required for production.
+- Email invitations, password reset/recovery, MFA, rate limiting, and automated abuse controls are not implemented.
+- Metrics, distributed traces, alerting, and production dashboards are not yet implemented; structured JSON request logs and request IDs are available.
+- Dependency/container/secret scans and independent penetration testing remain required.
+- The evaluation harness exists, but representative permission-cleared human-labelled corpora and measured results are still required.
+- Backup scripts cover PostgreSQL only. Object storage, encryption key management, and off-site retention require separate operational controls.
+- Prompt injection is a residual model risk. The initial system does not expose tools to the generation provider, treats history/evidence as untrusted data, validates exact citation sets, and abstains on malformed output; this is not a guarantee that every model will resist every adversarial prompt.
+
+Do not describe the deployment as production-ready until the outstanding controls, restore drills, security review, load tests, and reviewed-corpus evaluation are complete.
