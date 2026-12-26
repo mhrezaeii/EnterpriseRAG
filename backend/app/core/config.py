@@ -70,11 +70,16 @@ class Settings(BaseSettings):
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must contain at least 32 characters in production")
             database = make_url(self.database_url)
-            if database.username in {"enterprise_rag", "postgres"} and database.password in {
-                "enterprise_rag",
-                "postgres",
-            }:
-                raise ValueError("Production database credentials must be changed")
+            database_password = (database.password or "").strip().lower()
+            if (
+                database.username in {"enterprise_rag", "postgres"}
+                and database_password in {"enterprise_rag", "postgres"}
+            ) or (
+                len(database_password) < 16
+                or database_password.startswith(("replace-", "change-me", "your-"))
+                or database_password == "url_encoded_password"
+            ):
+                raise ValueError("Production database credentials must be strong and must not be placeholders")
             if not self.cors_allowed_origins or any(
                 not origin.startswith("https://") or "localhost" in origin or "127.0.0.1" in origin
                 for origin in self.cors_allowed_origins
