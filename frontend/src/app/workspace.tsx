@@ -8,6 +8,8 @@ type Collection = { id: string; name: string; slug: string; description: string 
 type DocumentItem = { id: string; collection_id: string; title: string; status: string; created_at: string };
 type IngestionJob = { id: string; document_id: string; status: string; error_message: string | null };
 type Conversation = { id: string; title: string; message_count: number; updated_at: string };
+type Member = { user_id: string; email: string; display_name: string; role: string };
+type AuditEvent = { id: string; actor_user_id: string | null; action: string; resource_type: string; resource_id: string | null; created_at: string };
 type Citation = { source_id: string; document_title: string | null; source_filename: string | null; page_start: number | null; page_end: number | null };
 type SearchHit = { chunk_id: string; document_title: string | null; source_filename: string | null; content: string; score: number; page_start: number | null; page_end: number | null };
 type SearchResult = { mode: string; diagnostics: { total_ms: number; reranked: boolean }; results: SearchHit[] };
@@ -40,6 +42,10 @@ export default function Workspace() {
   const [selectedCollectionId, setSelectedCollectionId] = useState("");
   const [documents, setDocuments] = useState<DocumentItem[]>([]);
   const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [auditEvents, setAuditEvents] = useState<AuditEvent[]>([]);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
   const [collectionName, setCollectionName] = useState("");
   const [collectionSlug, setCollectionSlug] = useState("");
   const [uploadJob, setUploadJob] = useState<IngestionJob | null>(null);
@@ -98,10 +104,15 @@ export default function Workspace() {
     Promise.all([
       api<Collection[]>("/collections", token),
       api<Conversation[]>("/conversations", token),
-    ]).then(([nextCollections, nextConversations]) => {
+      api<Member[]>("/members", token),
+    ]).then(([nextCollections, nextConversations, nextMembers]) => {
       if (!active) return;
       setCollections(nextCollections);
       setConversations(nextConversations);
+      setMembers(nextMembers);
+      api<AuditEvent[]>("/audit-events?limit=30", token)
+        .then((events) => { if (active) setAuditEvents(events); })
+        .catch(() => { if (active) setAuditEvents([]); });
       setSelectedCollectionId((current) => current || nextCollections[0]?.id || "");
     }).catch((reason) => {
       if (active) {
@@ -255,6 +266,41 @@ export default function Workspace() {
     }
   }
 
+  async function updateMemberRole(userId: string, role: string) {
+    if (!token) return;
+    try {
+      const updated = await api<Member>(`/members/${userId}`, token, {
+        method: "PATCH",
+        body: JSON.stringify({ role }),
+      });
+      setMembers((items) => items.map((item) => item.user_id === userId ? updated : item));
+      setNotice("Member role updated.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Could not update member role");
+    }
+  }
+
+  async function changePassword(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!token) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api<void>("/auth/change-password", token, {
+        method: "POST",
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
+      });
+      setToken("");
+      setCurrentPassword("");
+      setNewPassword("");
+      setNotice("Password changed. All existing sessions were revoked; please sign in again.");
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Password change failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function openConversation(id: string) {
     if (!token) return;
     try {
@@ -287,6 +333,7 @@ export default function Workspace() {
           <button className="text-button" type="button" onClick={() => { setRegisterMode(!registerMode); setError(""); }}>
             {registerMode ? "Already registered? Sign in" : "Create a new organization"}
           </button>
+          {notice && <p className="success-notice" role="status">{notice}</p>}
           {error && <p className="error-message" role="alert">{error}</p>}
           <p className="session-note">Access token is kept in memory only. Refreshing this page signs you out.</p>
         </section>
@@ -305,6 +352,7 @@ export default function Workspace() {
           <a className="nav-item" href="#documents"><span>▧</span> Documents</a>
           <a className="nav-item" href="#search"><span>⌕</span> Search & answers</a>
           <a className="nav-item" href="#history"><span>◷</span> History</a>
+          <a className="nav-item" href="#administration"><span>⚙</span> Administration</a>
         </nav>
         <div className="sidebar-bottom">
           <div className="tenant-card"><span className="tenant-avatar">U</span><div><strong>{email}</strong><small>Authenticated workspace</small></div></div>
@@ -360,6 +408,15 @@ export default function Workspace() {
           <section className="panel-card section-card" id="history">
             <div className="panel-heading"><div><h2>Conversation history</h2><p>Saved conversations are private to the authenticated user in this tenant.</p></div></div>
             <div className="history-layout"><div className="history-list">{conversations.map((item) => <button className="history-item" key={item.id} onClick={() => void openConversation(item.id)}><strong>{item.title}</strong><small>{item.message_count} messages</small></button>)}</div>{activeConversation && <div className="conversation-view"><h3>{activeConversation.title}</h3>{activeConversation.messages.map((message, index) => <article className="message-card" key={index}><strong>{message.role}</strong><p>{message.content}</p>{message.citations?.map((citation) => <small key={citation.source_id}>[{citation.source_id}] {citation.document_title ?? citation.source_filename}</small>)}</article>)}</div>}</div>
+          </section>
+
+          <section className="panel-card section-card" id="administration">
+            <div className="panel-heading"><div><h2>Organization administration</h2><p>Role changes are enforced by the API; only owners/admins can modify membership roles.</p></div></div>
+            <div className="admin-grid">
+              <div><h3 className="subheading">Members</h3>{members.map((member) => <div className="member-row" key={member.user_id}><span><strong>{member.display_name}</strong><small>{member.email}</small></span><select aria-label={`Role for ${member.email}`} value={member.role} onChange={(event) => void updateMemberRole(member.user_id, event.target.value)}><option value="owner">Owner</option><option value="admin">Admin</option><option value="member">Member</option></select></div>)}</div>
+              <div><h3 className="subheading">Change password</h3><form className="form-stack compact-form" onSubmit={changePassword}><label>Current password<input type="password" required value={currentPassword} onChange={(event) => setCurrentPassword(event.target.value)} autoComplete="current-password" /></label><label>New password (minimum 12 characters)<input type="password" required minLength={12} value={newPassword} onChange={(event) => setNewPassword(event.target.value)} autoComplete="new-password" /></label><button className="secondary-button" disabled={busy}>Change password and revoke sessions</button></form></div>
+            </div>
+            <div className="audit-section"><h3 className="subheading">Recent audit events</h3>{auditEvents.length === 0 ? <p className="muted-copy">No audit events available, or this account does not have administrator access.</p> : auditEvents.map((event) => <div className="audit-row" key={event.id}><strong>{event.action}</strong><small>{event.resource_type} · {new Date(event.created_at).toLocaleString()}</small></div>)}</div>
           </section>
           <footer className="footer"><span>EnterpriseRAG</span><span>Evidence first. Access controlled. Built for organizations.</span></footer>
         </div>
