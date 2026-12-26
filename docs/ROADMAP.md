@@ -57,7 +57,10 @@ Status is updated only when the phase exit criteria are met.
 - [x] Tenant member listing, role updates, and membership removal with owner-only privilege boundaries and last-owner protection.
 - [x] Permission-checked source download endpoint with tenant and collection read-grant enforcement and temporary-file cleanup.
 - [x] Tenant-scoped audit event storage, migration, admin-only paginated read API, and atomic audit recording for membership changes, document upload/deletion, and collection access grants/revocations.
-- [ ] Account lifecycle, secure document preview, and prompt-injection controls.
+- [x] Password change with authentication-version increment and access-token revocation.
+- [x] Secure text/Markdown preview with authorization checks, bounded size, UTF-8 validation, safe response headers, and temporary-file cleanup.
+- [x] Fail-closed grounded-output schema and citation validation; retrieved evidence and conversation history are explicitly untrusted.
+- [ ] Complete database-backed cross-tenant/collection preview and download regression coverage, adversarial model evaluation, and remaining account lifecycle operations.
 
 ## Phase 07 — Frontend
 **Status: Not started**
@@ -75,7 +78,8 @@ Status is updated only when the phase exit criteria are met.
 - [x] Add human-reviewed claim-level faithfulness labels, source-overlap metrics, validation, CLI, synthetic contract sample, and annotation protocol; execution against reviewed answers remains pending.
 - [ ] Run citation and abstention evaluation against reviewed answers and review claim-level faithfulness results.
 - [x] Add production configuration guardrails that reject the built-in development JWT secret and secrets shorter than 32 characters, with regression tests.
-- [ ] Security regression suite expansion and load baseline.
+- [ ] Expand security regression suite and execute it against the supported database stack.
+- [ ] Establish a reproducible load baseline.
 
 ## Phase 09 — Production readiness and release
 **Status: Not started**
