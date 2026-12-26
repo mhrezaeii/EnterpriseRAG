@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const API_BASE = process.env.ENTERPRISERAG_API_INTERNAL_URL ?? "http://localhost:8000/api/v1";
+const API_BASE = (process.env.ENTERPRISERAG_API_INTERNAL_URL ?? "http://localhost:8000/api/v1").replace(/\\/+$/, "");
 
 export async function POST(request: NextRequest) {
   const origin = request.headers.get("origin");
