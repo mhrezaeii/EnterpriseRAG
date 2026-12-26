@@ -64,7 +64,10 @@ async def change_password(payload: ChangePasswordRequest, session: SessionDep, c
     if user is None or not verify_password(payload.current_password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Current password is incorrect")
     if verify_password(payload.new_password, user.password_hash):
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="New password must differ from current password")
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="New password must differ from current password",
+        )
 
     user.password_hash = hash_password(payload.new_password)
     user.auth_version += 1
