@@ -125,3 +125,5 @@ kbd{margin-left:auto;border:1px solid #e4e9e5;border-radius:4px;padding:3px 5px;
 .member-row select{border:1px solid #e0e8e1;border-radius:6px;padding:6px;font-size:10px;background:#fff;color:#42534a}
 .audit-section{margin-top:22px}.muted-copy{font-size:10px;color:#8b978f}
 @media(max-width:900px){.admin-grid{grid-template-columns:1fr}}
+
+.password-heading{margin-top:24px;padding-top:18px;border-top:1px solid #edf1ed}
