@@ -20,7 +20,7 @@ async function proxyRequest(request: NextRequest, context: RouteContext) {
   }
 
   const { path } = await context.params;
-  if (path.some((segment) => segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\\\"))) {
+  if (path.some((segment) => segment === "." || segment === ".." || segment.includes("/") || segment.includes(String.fromCharCode(92)))) {
     return NextResponse.json({ detail: "Invalid API path" }, { status: 400 });
   }
   const contentLength = Number(request.headers.get("content-length") ?? 0);
