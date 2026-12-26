@@ -9,7 +9,7 @@ async function registerOrganization(
     await page.getByRole("button", { name: "Already registered? Sign in" }).click();
   }
   await page.getByRole("button", { name: "Create a new organization" }).click();
-  await page.getByLabel("Email").fill(`e2e-${suffix}@example.test`);
+  await page.getByLabel("Email").fill(`e2e-${suffix}@example.com`);
   await page.getByLabel("Password").fill("e2e-strong-password-2026");
   await page.getByLabel("Your name").fill("E2E User");
   await page.getByLabel("Organization name").fill(`E2E Organization ${suffix}`);
