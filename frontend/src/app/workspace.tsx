@@ -100,50 +100,51 @@ export default function Workspace() {
   }
 
   useEffect(() => {
-    if (!token) return;
+    if (!authenticated) return;
     let active = true;
     Promise.all([
-      api<Collection[]>("/collections", token),
-      api<Conversation[]>("/conversations", token),
-      api<Member[]>("/members", token),
+      api<Collection[]>("/collections"),
+      api<Conversation[]>("/conversations"),
+      api<Member[]>("/members"),
     ]).then(([nextCollections, nextConversations, nextMembers]) => {
       if (!active) return;
       setCollections(nextCollections);
       setConversations(nextConversations);
       setMembers(nextMembers);
-      api<AuditEvent[]>("/audit-events?limit=30", token)
+      api<AuditEvent[]>("/audit-events?limit=30")
         .then((events) => { if (active) setAuditEvents(events); })
         .catch(() => { if (active) setAuditEvents([]); });
       setSelectedCollectionId((current) => current || nextCollections[0]?.id || "");
     }).catch((reason) => {
       if (active) {
         setError(reason instanceof Error ? reason.message : "Could not load workspace");
-        setToken("");
+        await fetch("/api/session/logout", { method: "POST", credentials: "same-origin" });
+        setAuthenticated(false);
         setSelectedCollectionId("");
       }
     });
     return () => { active = false; };
-  }, [token]);
+  }, [authenticated]);
 
   useEffect(() => {
-    if (!token || !selectedCollectionId) {
+    if (!authenticated || !selectedCollectionId) {
       setDocuments([]);
       return;
     }
     let active = true;
-    api<Document[]>(`/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`, token)
+    api<Document[]>(`/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`)
       .then((items) => { if (active) setDocuments(items); })
       .catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not load documents"); });
     return () => { active = false; };
-  }, [token, selectedCollectionId]);
+  }, [authenticated, selectedCollectionId]);
 
   async function createCollection(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return;
+    if (!authenticated) return;
     setBusy(true);
     setError("");
     try {
-      const created = await api<Collection>("/collections", token, {
+      const created = await api<Collection>("/collections", {
         method: "POST",
         body: JSON.stringify({ name: collectionName, slug: collectionSlug, description: "" }),
       });
@@ -162,14 +163,14 @@ export default function Workspace() {
   async function uploadDocument(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = "";
-    if (!file || !token || !selectedCollectionId) return;
+    if (!file || !authenticated || !selectedCollectionId) return;
     setBusy(true);
     setError("");
     const body = new FormData();
     body.append("file", file);
     try {
       const result = await api<{ document: DocumentItem; job: IngestionJob }>(
-        `/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`, token, { method: "POST", body }
+        `/documents?collection_id=${encodeURIComponent(selectedCollectionId)}`, { method: "POST", body }
       );
       setDocuments((items) => [result.document, ...items]);
       setUploadJob(result.job);
@@ -182,9 +183,9 @@ export default function Workspace() {
   }
 
   async function refreshJob() {
-    if (!token || !uploadJob) return;
+    if (!authenticated || !uploadJob) return;
     try {
-      const job = await api<IngestionJob>(`/documents/jobs/${uploadJob.id}`, token);
+      const job = await api<IngestionJob>(`/documents/jobs/${uploadJob.id}`);
       setUploadJob(job);
       setDocuments((items) => items.map((item) => item.id === job.document_id ? { ...item, status: job.status === "completed" ? "ready" : job.status } : item));
     } catch (reason) {
@@ -193,11 +194,11 @@ export default function Workspace() {
   }
 
   async function previewDocument(documentId: string) {
-    if (!token) return;
+    if (!authenticated) return;
     const previewWindow = window.open("about:blank", "_blank");
     try {
-      const response = await fetch(`${API_BASE}/documents/${documentId}/preview`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await fetch(`/api/backend/documents/${documentId}/preview`, {
+        credentials: "same-origin",
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -220,10 +221,10 @@ export default function Workspace() {
   }
 
   async function downloadDocument(documentId: string, title: string) {
-    if (!token) return;
+    if (!authenticated) return;
     try {
-      const response = await fetch(`${API_BASE}/documents/${documentId}/download`, {
-        headers: { Authorization: `Bearer ${token}` },
+      const response = await fetch(`/api/backend/documents/${documentId}/download`, {
+        credentials: "same-origin",
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
@@ -243,21 +244,21 @@ export default function Workspace() {
   }
 
   async function runSearch(answerMode: boolean) {
-    if (!token || !selectedCollectionId || !query.trim()) return;
+    if (!authenticated || !selectedCollectionId || !query.trim()) return;
     setBusy(true);
     setError("");
     setSearchResult(null);
     setAnswerResult(null);
     try {
       if (answerMode) {
-        const result = await api<AnswerResult>("/answers", token, {
+        const result = await api<AnswerResult>("/answers", {
           method: "POST",
           body: JSON.stringify({ query, collection_ids: [selectedCollectionId], limit: 10 }),
         });
         setAnswerResult(result);
         setConversations((items) => [{ id: result.conversation_id, title: query.slice(0, 80), message_count: 2, updated_at: new Date().toISOString() }, ...items.filter((item) => item.id !== result.conversation_id)]);
       } else {
-        const result = await api<SearchResult>("/search", token, {
+        const result = await api<SearchResult>("/search", {
           method: "POST",
           body: JSON.stringify({ query, collection_ids: [selectedCollectionId], limit: 10 }),
         });
@@ -272,9 +273,9 @@ export default function Workspace() {
 
   async function addMember(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return;
+    if (!authenticated) return;
     try {
-      const member = await api<Member>("/members", token, {
+      const member = await api<Member>("/members", {
         method: "POST",
         body: JSON.stringify({ email: newMemberEmail, role: newMemberRole }),
       });
@@ -288,12 +289,13 @@ export default function Workspace() {
   }
 
   async function removeMember(userId: string, memberEmail: string) {
-    if (!token || !window.confirm(`Remove ${memberEmail} from this organization?`)) return;
+    if (!authenticated || !window.confirm(`Remove ${memberEmail} from this organization?`)) return;
     try {
-      await api<void>(`/members/${userId}`, token, { method: "DELETE" });
+      await api<void>(`/members/${userId}`, { method: "DELETE" });
       setMembers((items) => items.filter((item) => item.user_id !== userId));
       if (memberEmail.toLowerCase() === email.toLowerCase()) {
-        setToken("");
+        await fetch("/api/session/logout", { method: "POST", credentials: "same-origin" });
+        setAuthenticated(false);
         setSelectedCollectionId("");
         setCollections([]);
         setDocuments([]);
@@ -311,9 +313,9 @@ export default function Workspace() {
   }
 
   async function updateMemberRole(userId: string, role: string) {
-    if (!token) return;
+    if (!authenticated) return;
     try {
-      const updated = await api<Member>(`/members/${userId}`, token, {
+      const updated = await api<Member>(`/members/${userId}`, {
         method: "PATCH",
         body: JSON.stringify({ role }),
       });
@@ -326,15 +328,16 @@ export default function Workspace() {
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!token) return;
+    if (!authenticated) return;
     setBusy(true);
     setError("");
     try {
-      await api<void>("/auth/change-password", token, {
+      await api<void>("/auth/change-password", {
         method: "POST",
         body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       });
-      setToken("");
+      await fetch("/api/session/logout", { method: "POST", credentials: "same-origin" });
+      setAuthenticated(false);
       setSelectedCollectionId("");
       setCollections([]);
       setDocuments([]);
@@ -355,16 +358,16 @@ export default function Workspace() {
   }
 
   async function openConversation(id: string) {
-    if (!token) return;
+    if (!authenticated) return;
     try {
-      const detail = await api<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] }>(`/conversations/${id}`, token);
+      const detail = await api<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] }>(`/conversations/${id}`);
       setActiveConversation(detail);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not load conversation");
     }
   }
 
-  if (!token) {
+  if (!authenticated) {
     return (
       <main className="auth-shell">
         <section className="auth-card">
@@ -388,7 +391,7 @@ export default function Workspace() {
           </button>
           {notice && <p className="success-notice" role="status">{notice}</p>}
           {error && <p className="error-message" role="alert">{error}</p>}
-          <p className="session-note">Access token is kept in memory only. Refreshing this page signs you out.</p>
+          <p className="session-note">The session token is stored in an HttpOnly, SameSite cookie and is not exposed to browser JavaScript.</p>
         </section>
       </main>
     );
@@ -409,7 +412,7 @@ export default function Workspace() {
         </nav>
         <div className="sidebar-bottom">
           <div className="tenant-card"><span className="tenant-avatar">U</span><div><strong>{email}</strong><small>Authenticated workspace</small></div></div>
-          <button className="signout-button" onClick={() => { setToken(""); setSelectedCollectionId(""); setCollections([]); setDocuments([]); setConversations([]); setMembers([]); setAuditEvents([]); setActiveConversation(null); setSearchResult(null); setAnswerResult(null); }}>Sign out</button>
+          <button className="signout-button" onClick={() => { void fetch("/api/session/logout", { method: "POST", credentials: "same-origin" }); setAuthenticated(false); setSelectedCollectionId(""); setCollections([]); setDocuments([]); setConversations([]); setMembers([]); setAuditEvents([]); setActiveConversation(null); setSearchResult(null); setAnswerResult(null); }}>Sign out</button>
         </div>
       </aside>
 
@@ -424,7 +427,7 @@ export default function Workspace() {
             <article className="stat-card"><div className="stat-top"><span>Collections</span><span className="stat-icon">▤</span></div><strong>{collections.length}</strong><small>Visible to this account</small></article>
             <article className="stat-card"><div className="stat-top"><span>Documents</span><span className="stat-icon">▧</span></div><strong>{documents.length}</strong><small>In selected collection</small></article>
             <article className="stat-card"><div className="stat-top"><span>Conversations</span><span className="stat-icon">◷</span></div><strong>{conversations.length}</strong><small>Your saved history</small></article>
-            <article className="stat-card"><div className="stat-top"><span>API session</span><span className="stat-icon">✓</span></div><strong>Active</strong><small>Token held in memory</small></article>
+            <article className="stat-card"><div className="stat-top"><span>API session</span><span className="stat-icon">✓</span></div><strong>Active</strong><small>HttpOnly session cookie</small></article>
           </div>
 
           <div className="section-heading" id="collections"><div><h2>Knowledge collections</h2><p>Only collections authorized for your active organization are listed.</p></div></div>
