@@ -1,9 +1,11 @@
 import uuid
+from types import SimpleNamespace
 
 import pytest
 
 from app.services.cohere_compatible_reranker import CohereCompatibleReranker
 from app.services.retrieval import RetrievedChunk, rerank_chunks
+from app.services.reranker_factory import get_reranker
 
 
 def chunk(index: int) -> RetrievedChunk:
@@ -108,4 +110,80 @@ async def test_cohere_compatible_adapter_rejects_duplicate_indices(monkeypatch) 
     monkeypatch.setattr("app.services.cohere_compatible_reranker.httpx.AsyncClient", Client)
     adapter = CohereCompatibleReranker(base_url="https://reranker.example", model="rerank-test")
     with pytest.raises(ValueError, match="invalid or duplicate"):
+        await adapter.rerank(query="policy", documents=["first"], top_n=1)
+
+
+
+def test_rerank_chunks_returns_empty_for_non_positive_limit() -> None:
+    assert rerank_chunks([chunk(0)], [0], 0) == []
+
+
+def test_reranker_factory_is_disabled_without_required_configuration(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.services.reranker_factory.get_settings",
+        lambda: SimpleNamespace(
+            reranker_base_url=None,
+            reranker_model=None,
+            reranker_api_key=None,
+            reranker_timeout_seconds=30,
+        ),
+    )
+    assert get_reranker() is None
+
+
+def test_reranker_factory_builds_configured_provider(monkeypatch) -> None:
+    monkeypatch.setattr(
+        "app.services.reranker_factory.get_settings",
+        lambda: SimpleNamespace(
+            reranker_base_url="https://reranker.example/v1",
+            reranker_model="rerank-test",
+            reranker_api_key="test-key",
+            reranker_timeout_seconds=12,
+        ),
+    )
+
+    provider = get_reranker()
+
+    assert isinstance(provider, CohereCompatibleReranker)
+    assert provider.model_name == "rerank-test"
+    assert provider._base_url == "https://reranker.example/v1"
+    assert provider._api_key == "test-key"
+    assert provider._timeout == 12
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "results",
+    [
+        [{"index": True, "relevance_score": 0.9}],
+        [{"index": 0, "relevance_score": float("nan")}],
+        [{"index": 0, "relevance_score": "high"}],
+        ["not-an-object"],
+    ],
+)
+async def test_cohere_compatible_adapter_rejects_malformed_results(monkeypatch, results) -> None:
+    class Response:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {"results": results}
+
+    class Client:
+        def __init__(self, timeout):
+            self.timeout = timeout
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *args):
+            return None
+
+        async def post(self, *args, **kwargs):
+            return Response()
+
+    monkeypatch.setattr("app.services.cohere_compatible_reranker.httpx.AsyncClient", Client)
+    adapter = CohereCompatibleReranker(base_url="https://reranker.example", model="rerank-test")
+
+    with pytest.raises(ValueError):
         await adapter.rerank(query="policy", documents=["first"], top_n=1)
