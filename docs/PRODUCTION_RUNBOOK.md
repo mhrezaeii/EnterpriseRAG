@@ -26,7 +26,7 @@ curl --fail https://api.example.com/health/ready
 
 Readiness returns success only when PostgreSQL is reachable and the database's applied Alembic revisions exactly match the migration heads shipped with the application.
 
-The API and web runtime containers run as non-root users. Keep PostgreSQL and object-storage ports private; do not expose database ports to the public internet.
+The API and web runtime containers run as non-root users. Published database, API, and web ports bind to `127.0.0.1` by default; place a host-level TLS reverse proxy in front of the web port. Do not change these bindings to `0.0.0.0` without an explicit firewall/private-network design. Keep PostgreSQL and object-storage ports private; do not expose database ports to the public internet.
 
 ## 3. Backups
 
