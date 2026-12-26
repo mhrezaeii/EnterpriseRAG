@@ -99,6 +99,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Readiness verifies that applied Alembic revisions match the application's migration heads.
 - [x] Add restricted custom-format PostgreSQL backup and explicitly confirmed restore scripts.
 - [x] Document production configuration, readiness checks, and recovery procedures in a runbook.
+- [x] Add an evidence-based release checklist and unreleased changelog.
 - [x] Add an automated PostgreSQL backup/restore smoke drill to the full-stack CI workflow.
 - [ ] Confirm successful CI recovery drill and define object-storage backup, retention, and off-site recovery policy.
 - [x] Add opt-in authenticated Prometheus API request counters and latency histograms with bounded route labels.
