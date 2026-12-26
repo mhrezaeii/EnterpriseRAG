@@ -4,6 +4,10 @@ async function registerOrganization(
   page: import("@playwright/test").Page,
   suffix: string,
 ) {
+  const createWorkspaceButton = page.getByRole("button", { name: "Create a new organization" });
+  if (await createWorkspaceButton.count() === 0) {
+    await page.getByRole("button", { name: "Already registered? Sign in" }).click();
+  }
   await page.getByRole("button", { name: "Create a new organization" }).click();
   await page.getByLabel("Email").fill(`e2e-${suffix}@example.test`);
   await page.getByLabel("Password").fill("e2e-strong-password-2026");
