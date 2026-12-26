@@ -61,8 +61,10 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
-        if self.metrics_enabled and (not self.metrics_token or len(self.metrics_token) < 32):
-            raise ValueError("METRICS_TOKEN must contain at least 32 characters when metrics are enabled")
+        if self.metrics_enabled and (
+            not self.metrics_token or len(self.metrics_token) < 32 or len(set(self.metrics_token)) < 12
+        ):
+            raise ValueError("METRICS_TOKEN must be at least 32 characters with sufficient random diversity")
         if self.environment.strip().lower() == "production":
             normalized_secret = self.secret_key.strip().lower()
             if normalized_secret == DEFAULT_DEVELOPMENT_SECRET or normalized_secret.startswith(
