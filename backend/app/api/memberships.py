@@ -4,12 +4,13 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.exc import IntegrityError
 
 from app.api.dependencies import TenantContext, get_tenant_context, require_roles
 from app.db.session import get_session
 from app.models.audit import AuditEvent
 from app.models.identity import Membership, Tenant, User
-from app.schemas.memberships import MembershipRead, MembershipRoleUpdate
+from app.schemas.memberships import MembershipCreate, MembershipRead, MembershipRoleUpdate
 
 router = APIRouter(prefix="/members", tags=["organization members"])
 SessionDep = Annotated[AsyncSession, Depends(get_session)]
@@ -107,3 +108,48 @@ async def remove_member(user_id: uuid.UUID, session: SessionDep, context: AdminD
     await session.delete(membership)
     await session.commit()
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("", response_model=MembershipRead, status_code=status.HTTP_201_CREATED)
+async def add_existing_member(payload: MembershipCreate, session: SessionDep, context: AdminDep) -> MembershipRead:
+    if context.role != "owner" and payload.role != "member":
+        raise HTTPException(status_code=403, detail="Only an owner can grant admin privileges")
+    user = await session.scalar(select(User).where(User.email == payload.email.lower()))
+    if user is None:
+        raise HTTPException(status_code=404, detail="User account not found; the user must register first")
+    existing = await session.scalar(
+        select(Membership).where(
+            Membership.tenant_id == context.tenant_id,
+            Membership.user_id == user.id,
+        )
+    )
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="User is already an organization member")
+    session.add(
+        Membership(
+            tenant_id=context.tenant_id,
+            user_id=user.id,
+            role=payload.role,
+        )
+    )
+    session.add(
+        AuditEvent(
+            tenant_id=context.tenant_id,
+            actor_user_id=context.user_id,
+            action="membership.added",
+            resource_type="membership",
+            resource_id=str(user.id),
+            details={"new_role": payload.role},
+        )
+    )
+    try:
+        await session.commit()
+    except IntegrityError as exc:
+        await session.rollback()
+        raise HTTPException(status_code=409, detail="User is already an organization member") from exc
+    return MembershipRead(
+        user_id=user.id,
+        email=user.email,
+        display_name=user.display_name,
+        role=payload.role,
+    )
