@@ -94,6 +94,7 @@ Status is updated only when the phase exit criteria are met.
 - [x] Parameterize production secrets, database credentials, CORS origins, and frontend API base URL.
 - [x] Readiness verifies that applied Alembic revisions match the application's migration heads.
 - [x] Add restricted custom-format PostgreSQL backup and explicitly confirmed restore scripts.
+- [x] Document production configuration, readiness checks, and recovery procedures in a runbook.
 - [ ] Execute backup/restore recovery drills and document retention/off-site backup policy.
 - [ ] Add production metrics/traces, alerting, rate limits, and deployment-specific secret management.
 - [ ] Run dependency/container vulnerability and secret scans; complete threat-model review.
