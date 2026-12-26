@@ -57,7 +57,7 @@ A successful command is not proof of a successful disaster-recovery exercise. Pe
 
 ## 5. Security and operational limitations
 
-- Browser access tokens are currently held in client memory; page refresh signs the user out. A secure HttpOnly-cookie/BFF session design is still required for production.
+- Browser authentication now uses a same-origin Next.js BFF, HttpOnly/SameSite cookie, server-side token forwarding, and Origin checks on mutating requests. This design still requires independent CSRF/session review, cookie-domain/TLS validation, rate limiting, and abuse monitoring before production use.
 - Email invitations, password reset/recovery, MFA, rate limiting, and automated abuse controls are not implemented.
 - Metrics, distributed traces, alerting, and production dashboards are not yet implemented; structured JSON request logs and request IDs are available.
 - Dependency/container/secret scans and independent penetration testing remain required.
