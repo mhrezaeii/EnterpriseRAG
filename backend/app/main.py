@@ -1,15 +1,17 @@
 import logging
 import re
+import secrets
 import time
 import uuid
 
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.router import api_router
 from app.core.config import get_settings
 from app.core.logging import configure_logging, request_id_var
+from app.core.metrics import record_request, render_metrics
 from app.core.health import database_is_ready
 
 REQUEST_ID_PATTERN = re.compile(r"^[A-Za-z0-9._:-]{1,128}$")
@@ -49,16 +51,34 @@ def create_app() -> FastAPI:
             return response
         finally:
             elapsed_ms = round((time.perf_counter() - started) * 1000, 2)
+            route = request.scope.get("route")
+            route_label = getattr(route, "path", "unmatched")
+            record_request(request.method, route_label, status_code, elapsed_ms / 1000)
             request_logger.info(
                 "request_completed",
                 extra={
                     "method": request.method,
-                    "path": request.url.path,
+                    "path": route_label,
                     "status_code": status_code,
                     "duration_ms": elapsed_ms,
                 },
             )
             request_id_var.reset(token)
+
+    @application.get("/metrics", include_in_schema=False)
+    async def metrics_endpoint(request: Request) -> Response:
+        if not settings.metrics_enabled:
+            raise HTTPException(status_code=404, detail="Not found")
+        expected = f"Bearer {settings.metrics_token}"
+        supplied = request.headers.get("Authorization", "")
+        if not secrets.compare_digest(supplied, expected):
+            raise HTTPException(
+                status_code=401,
+                detail="Metrics authentication required",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        payload, content_type = render_metrics()
+        return Response(content=payload, headers={"Content-Type": content_type})
 
     @application.get("/health/live", tags=["health"])
     async def liveness() -> dict[str, str]:
