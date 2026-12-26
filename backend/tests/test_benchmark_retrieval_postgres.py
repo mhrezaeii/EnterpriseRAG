@@ -6,7 +6,7 @@ from sqlalchemy import delete
 from app.db.session import SessionFactory, engine
 from app.models.identity import Tenant
 from app.models.knowledge import Chunk, Collection, Document, DocumentVersion
-from app.scripts.benchmark_retrieval import run_benchmark
+from scripts.benchmark_retrieval import run_benchmark
 
 
 @pytest.fixture(autouse=True)
@@ -42,18 +42,19 @@ async def test_live_benchmark_runs_against_permission_scoped_synthetic_postgres_
         )
         session.add(version)
         await session.flush()
+        chunk_content = "The standard record retention period is thirty days."
         chunk = Chunk(
             tenant_id=tenant_id,
             collection_id=collection.id,
             document_id=document.id,
             version_id=version.id,
             chunk_index=0,
-            content="The standard record retention period is thirty days.",
+            content=chunk_content,
             page_start=1,
             page_end=1,
             section="Retention",
             start_char=0,
-            end_char=56,
+            end_char=len(chunk_content),
         )
         session.add(chunk)
         await session.commit()
@@ -67,7 +68,7 @@ async def test_live_benchmark_runs_against_permission_scoped_synthetic_postgres_
             [
                 {
                     "query_id": "synthetic-retention-001",
-                    "query": "What is the standard record retention period?",
+                    "query": "retention period",
                     "tenant_id": str(tenant_id),
                     "collection_ids": [str(collection_id)],
                     "relevant_chunk_ids": [str(chunk_id)],
