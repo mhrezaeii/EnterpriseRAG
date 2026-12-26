@@ -113,7 +113,6 @@ async def test_cohere_compatible_adapter_rejects_duplicate_indices(monkeypatch) 
         await adapter.rerank(query="policy", documents=["first"], top_n=1)
 
 
-
 def test_rerank_chunks_returns_empty_for_non_positive_limit() -> None:
     assert rerank_chunks([chunk(0)], [0], 0) == []
 
