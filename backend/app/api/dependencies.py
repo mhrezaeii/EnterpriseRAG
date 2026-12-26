@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.security import decode_access_token
 from app.db.session import get_session
-from app.models.identity import Membership
+from app.models.identity import Membership, User
 from app.models.knowledge import Collection, CollectionGrant
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -33,6 +33,9 @@ async def get_tenant_context(
         claims = decode_access_token(credentials.credentials)
         user_id = uuid.UUID(claims["sub"])
         tenant_id = uuid.UUID(claims["tid"])
+        token_version = claims.get("ver", 0)
+        if isinstance(token_version, bool) or not isinstance(token_version, int) or token_version < 0:
+            raise ValueError("Invalid token version")
     except (jwt.InvalidTokenError, ValueError, KeyError, TypeError) as exc:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token") from exc
 
@@ -44,6 +47,9 @@ async def get_tenant_context(
     )
     if membership is None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Organization membership is not active")
+    user = await session.scalar(select(User).where(User.id == user_id))
+    if user is None or user.auth_version != token_version:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid or expired access token")
     return TenantContext(tenant_id=tenant_id, user_id=user_id, role=membership.role)
 
 
