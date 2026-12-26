@@ -59,7 +59,7 @@ A successful command is not proof of a successful disaster-recovery exercise. Pe
 
 - Browser authentication now uses a same-origin Next.js BFF, HttpOnly/SameSite cookie, server-side token forwarding, and Origin checks on mutating requests. This design still requires independent CSRF/session review, cookie-domain/TLS validation, rate limiting, and abuse monitoring before production use.
 - Email invitations, password reset/recovery, MFA, rate limiting, and automated abuse controls are not implemented.
-- Metrics, distributed traces, alerting, and production dashboards are not yet implemented; structured JSON request logs and request IDs are available.
+- The API exposes bounded-cardinality Prometheus request counters and latency histograms at `/metrics` when `METRICS_ENABLED=true` and a strong `METRICS_TOKEN` is configured. The endpoint requires `Authorization: Bearer <METRICS_TOKEN>`; keep it on a private monitoring network. Metrics are process-local and cover API HTTP traffic only; worker metrics, distributed traces, alerting, and dashboards remain outstanding. Structured request logs use route templates and request IDs, not raw request bodies.
 - Dependency/container/secret scans and independent penetration testing remain required.
 - The evaluation harness exists, but representative permission-cleared human-labelled corpora and measured results are still required.
 - Backup scripts cover PostgreSQL only. Object storage, encryption key management, and off-site retention require separate operational controls.
