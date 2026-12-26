@@ -2,8 +2,6 @@
 
 import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:8000/api/v1";
-
 type Collection = { id: string; name: string; slug: string; description: string | null };
 type DocumentItem = { id: string; collection_id: string; title: string; status: string; created_at: string };
 type IngestionJob = { id: string; document_id: string; status: string; error_message: string | null };
@@ -15,11 +13,10 @@ type SearchHit = { chunk_id: string; document_title: string | null; source_filen
 type SearchResult = { mode: string; diagnostics: { total_ms: number; reranked: boolean }; results: SearchHit[] };
 type AnswerResult = { answer: string; abstained: boolean; reason: string | null; citations: Citation[]; conversation_id: string };
 
-async function api<T>(path: string, token: string, init: RequestInit = {}): Promise<T> {
+async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
-  headers.set("Authorization", `Bearer ${token}`);
   if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-  const response = await fetch(`${API_BASE}${path}`, { ...init, headers });
+  const response = await fetch(`/api/backend${path}`, { ...init, headers, credentials: "same-origin" });
   if (response.status === 204) return undefined as T;
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(payload.detail ?? `Request failed (${response.status})`);
@@ -27,7 +24,7 @@ async function api<T>(path: string, token: string, init: RequestInit = {}): Prom
 }
 
 export default function Workspace() {
-  const [token, setToken] = useState("");
+  const [authenticated, setAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [tenantId, setTenantId] = useState("");
@@ -57,17 +54,18 @@ export default function Workspace() {
   const [activeConversation, setActiveConversation] = useState<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] } | null>(null);
 
   async function signIn(nextTenantId = tenantId) {
-    const result = await fetch(`${API_BASE}/auth/login`, {
+    const result = await fetch("/api/session/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, password, tenant_id: nextTenantId }),
+      credentials: "same-origin",
     });
     const payload = await result.json().catch(() => ({}));
     if (!result.ok) throw new Error(payload.detail ?? "Sign in failed");
-    setToken(payload.access_token);
+    setAuthenticated(true);
     setTenantId(nextTenantId);
     setError("");
-    setNotice("Signed in. Your session is held in memory and will end when this page is refreshed.");
+    setNotice("Signed in with a secure HttpOnly session.");
   }
 
   async function submitAuth(event: FormEvent<HTMLFormElement>) {
@@ -76,7 +74,7 @@ export default function Workspace() {
     setError("");
     try {
       if (registerMode) {
-        const response = await fetch(`${API_BASE}/auth/register`, {
+        const response = await fetch("/api/session/register", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -86,6 +84,7 @@ export default function Workspace() {
             organization_name: organizationName,
             organization_slug: organizationSlug,
           }),
+          credentials: "same-origin",
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.detail ?? "Registration failed");
