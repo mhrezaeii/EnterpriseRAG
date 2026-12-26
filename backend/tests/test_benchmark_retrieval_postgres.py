@@ -61,8 +61,8 @@ async def test_live_benchmark_runs_against_permission_scoped_synthetic_postgres_
         collection_id = collection.id
         chunk_id = chunk.id
 
-    monkeypatch.setattr("app.scripts.benchmark_retrieval.get_embedding_provider", lambda: None)
-    monkeypatch.setattr("app.scripts.benchmark_retrieval.get_reranker", lambda: None)
+    monkeypatch.setattr("scripts.benchmark_retrieval.get_embedding_provider", lambda: None)
+    monkeypatch.setattr("scripts.benchmark_retrieval.get_reranker", lambda: None)
     try:
         report = await run_benchmark(
             [
