@@ -8,7 +8,7 @@ from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 from app.api.dependencies import TenantContext
-from app.api.documents import preview_document
+from app.api.documents import download_document, preview_document
 from app.main import app
 
 client = TestClient(app)
@@ -143,3 +143,64 @@ async def test_preview_maps_storage_failure_and_cleans_temp_file(monkeypatch) ->
     assert error.value.detail == "Document storage is temporarily unavailable"
     assert "storage backend detail" not in error.value.detail
     assert storage.path is not None and not storage.path.exists()
+
+
+
+@pytest.mark.asyncio
+async def test_preview_scopes_document_lookup_to_authenticated_tenant(monkeypatch) -> None:
+    document_id = uuid.uuid4()
+    context = _preview_context()
+    session = SimpleNamespace(scalar=AsyncMock(return_value=None))
+    permission_check = AsyncMock(return_value=True)
+    storage = _MemoryStorage()
+    monkeypatch.setattr("app.api.documents.has_collection_permission", permission_check)
+    monkeypatch.setattr("app.api.documents.get_storage_adapter", lambda: storage)
+
+    with pytest.raises(HTTPException) as error:
+        await preview_document(document_id, session, context)
+
+    assert error.value.status_code == 404
+    statement = session.scalar.await_args.args[0]
+    assert "documents.tenant_id" in str(statement)
+    assert context.tenant_id in statement.compile().params.values()
+    permission_check.assert_not_awaited()
+    assert storage.download_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_download_requires_collection_read_permission(monkeypatch) -> None:
+    document, version = _preview_records()
+    storage = _MemoryStorage()
+    session, permission_check = _patch_preview_dependencies(
+        monkeypatch, document, version, storage, allowed=False
+    )
+
+    with pytest.raises(HTTPException) as error:
+        await download_document(document.id, session, _preview_context())
+
+    assert error.value.status_code == 404
+    permission_check.assert_awaited_once()
+    assert session.scalar.await_count == 1
+    assert storage.download_calls == 0
+
+
+@pytest.mark.asyncio
+async def test_download_returns_attachment_and_removes_temporary_file(monkeypatch) -> None:
+    document, version = _preview_records()
+    storage = _MemoryStorage(b"Original source bytes")
+    session, permission_check = _patch_preview_dependencies(monkeypatch, document, version, storage)
+    context = _preview_context()
+
+    response = await download_document(document.id, session, context)
+
+    assert response.media_type == "text/plain"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-security-policy"] == "default-src 'none'; sandbox"
+    assert response.headers["cache-control"] == "private, no-store"
+    assert "attachment" in response.headers["content-disposition"]
+    assert "policy.txt" in response.headers["content-disposition"]
+    permission_check.assert_awaited_once_with(session, context, document.collection_id, "read")
+    assert storage.path is not None and storage.path.exists()
+    assert response.background is not None
+    await response.background()
+    assert not storage.path.exists()
