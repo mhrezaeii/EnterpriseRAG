@@ -6,7 +6,7 @@
 
 ## 1. Contract conventions
 
-- All endpoints except health/readiness require authentication.
+- Registration and login are public; all other application endpoints require authentication. Health/readiness endpoints are public and expose no sensitive dependency details.
 - Tenant context is derived from the authenticated principal and active membership, never trusted from a caller-supplied tenant ID.
 - IDs are UUID strings; timestamps use ISO 8601 UTC.
 - Mutating requests that can be retried should support idempotency before production release.
@@ -14,7 +14,22 @@
 
 ## 2. Authentication and authorization
 
-Protected endpoints require `Authorization: Bearer <access_token>`. Tenant and user identity are extracted from signed token claims and the active membership is revalidated on each request. Collection search is limited to the caller's authorized collections. Conversation resources are additionally restricted to the user who created them in the active tenant.
+Protected endpoints require `Authorization: Bearer <access_token>`. Tenant and user identity are extracted from signed token claims and the active membership is revalidated on each request. Access tokens carry a user authentication-version claim; changing the password increments that version and invalidates all previously issued access tokens for the user. Collection search is limited to the caller's authorized collections. Conversation resources are additionally restricted to the user who created them in the active tenant.
+
+### Change password
+`POST /auth/change-password`
+
+Requires a valid access token and the current password.
+
+Request:
+```json
+{
+  "current_password": "current-password",
+  "new_password": "a-different-password-with-12-chars"
+}
+```
+
+The new password must contain at least 12 characters and differ from the current password. A successful request returns `204 No Content`, writes a tenant-scoped audit event, increments the user's authentication version, and invalidates all previously issued access tokens. The user must sign in again.
 
 ## 3. Search and answers
 
@@ -100,7 +115,7 @@ Health endpoints expose no secrets, connection strings, or internal infrastructu
 
 ## 7. Remaining contract work
 
-- Add audit-event APIs and membership lifecycle administration.
 - Add cursor pagination and idempotency keys where needed for production clients.
-- Add authorized citation-resolution/preview endpoints that re-check access at read time.
+- Add cursor pagination and idempotency keys where needed for production clients.
+- Add authorized citation-resolution endpoints that re-check access at read time.
 - Keep OpenAPI generated from implementation and add contract regression checks.
