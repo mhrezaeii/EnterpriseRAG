@@ -61,6 +61,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_security(self) -> "Settings":
+        if self.metrics_enabled and (not self.metrics_token or len(self.metrics_token) < 32):
+            raise ValueError("METRICS_TOKEN must contain at least 32 characters when metrics are enabled")
         if self.environment.strip().lower() == "production":
             normalized_secret = self.secret_key.strip().lower()
             if normalized_secret == DEFAULT_DEVELOPMENT_SECRET or normalized_secret.startswith(
@@ -82,8 +84,6 @@ class Settings(BaseSettings):
                 or database_password == "url_encoded_password"
             ):
                 raise ValueError("Production database credentials must be strong and must not be placeholders")
-            if self.metrics_enabled and (not self.metrics_token or len(self.metrics_token) < 32):
-                raise ValueError("METRICS_TOKEN must contain at least 32 characters when metrics are enabled")
             if not self.cors_allowed_origins or any(
                 not origin.startswith("https://") or "localhost" in origin or "127.0.0.1" in origin
                 for origin in self.cors_allowed_origins
