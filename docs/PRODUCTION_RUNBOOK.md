@@ -8,8 +8,8 @@
 2. Replace every placeholder. Use a unique random `SECRET_KEY` of at least 32 characters and a database password of at least 16 characters.
 3. Set `ENVIRONMENT=production`.
 4. Set `DATABASE_URL` to the URL-encoded credentials and database host used by the Compose PostgreSQL service.
-5. Set `CORS_ALLOWED_ORIGINS` to a JSON array containing only explicit HTTPS browser origins.
-6. Set `NEXT_PUBLIC_API_BASE_URL` to the public API URL ending in `/api/v1`. It is a Next.js build-time value.
+5. Set `CORS_ALLOWED_ORIGINS` to a JSON array containing only explicit HTTPS origins for any direct browser-to-API clients.
+6. Set `ENTERPRISERAG_API_INTERNAL_URL` to the API URL reachable from the web container (Compose default: `http://api:8000/api/v1`). The browser uses the same-origin Next.js BFF rather than calling this internal URL directly.
 7. Configure TLS termination, firewall rules, provider credentials, S3-compatible storage, and external secret management outside this Compose file.
 
 The application rejects the built-in development signing secret, common placeholder secrets, weak/default database passwords, and non-HTTPS production CORS origins.
