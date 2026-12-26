@@ -292,7 +292,18 @@ export default function Workspace() {
     try {
       await api<void>(`/members/${userId}`, token, { method: "DELETE" });
       setMembers((items) => items.filter((item) => item.user_id !== userId));
-      setNotice("Organization membership removed.");
+      if (memberEmail.toLowerCase() === email.toLowerCase()) {
+        setToken("");
+        setCollections([]);
+        setDocuments([]);
+        setConversations([]);
+        setMembers([]);
+        setAuditEvents([]);
+        setActiveConversation(null);
+        setNotice("Your organization membership was removed. Sign in again with another organization.");
+      } else {
+        setNotice("Organization membership removed.");
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Could not remove member");
     }
