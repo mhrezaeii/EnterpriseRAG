@@ -100,6 +100,16 @@ export default function Workspace() {
   }
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/session", { credentials: "same-origin" })
+      .then((response) => {
+        if (active && response.ok) setAuthenticated(true);
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
     if (!authenticated) return;
     let active = true;
     Promise.all([
@@ -115,7 +125,7 @@ export default function Workspace() {
         .then((events) => { if (active) setAuditEvents(events); })
         .catch(() => { if (active) setAuditEvents([]); });
       setSelectedCollectionId((current) => current || nextCollections[0]?.id || "");
-    }).catch((reason) => {
+    }).catch(async (reason) => {
       if (active) {
         setError(reason instanceof Error ? reason.message : "Could not load workspace");
         await fetch("/api/session/logout", { method: "POST", credentials: "same-origin" });
@@ -391,7 +401,7 @@ export default function Workspace() {
           </button>
           {notice && <p className="success-notice" role="status">{notice}</p>}
           {error && <p className="error-message" role="alert">{error}</p>}
-          <p className="session-note">The session token is stored in an HttpOnly, SameSite cookie and is not exposed to browser JavaScript.</p>
+          <p className="session-note">The session uses an HttpOnly, SameSite cookie, is restored on refresh, and expires or ends on sign out.</p>
         </section>
       </main>
     );
