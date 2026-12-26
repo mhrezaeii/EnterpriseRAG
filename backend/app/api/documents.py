@@ -158,8 +158,6 @@ async def get_ingestion_job(job_id: uuid.UUID, session: SessionDep, context: Ten
         raise HTTPException(status_code=404, detail="Ingestion job not found")
     return job
 
-
-
 @router.get("/{document_id}/preview")
 async def preview_document(document_id: uuid.UUID, session: SessionDep, context: TenantDep):
     document = await session.scalar(
@@ -215,7 +213,7 @@ async def preview_document(document_id: uuid.UUID, session: SessionDep, context:
         content=content,
         media_type="text/plain",
         headers={
-            "Content-Disposition": "inline; filename=\"document-preview.txt\"",
+            "Content-Disposition": 'inline; filename="document-preview.txt"',
             "X-Content-Type-Options": "nosniff",
             "Content-Security-Policy": "default-src 'none'; sandbox",
             "Cache-Control": "private, no-store",
