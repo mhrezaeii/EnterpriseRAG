@@ -61,14 +61,14 @@ class Settings(BaseSettings):
     def validate_production_security(self) -> "Settings":
         if self.environment.strip().lower() == "production":
             normalized_secret = self.secret_key.strip().lower()
-            if (
-                normalized_secret == DEFAULT_DEVELOPMENT_SECRET
-                or normalized_secret.startswith(("replace-", "change-me", "your-"))
-                or len(set(self.secret_key)) < 12
+            if normalized_secret == DEFAULT_DEVELOPMENT_SECRET or normalized_secret.startswith(
+                ("replace-", "change-me", "your-")
             ):
-                raise ValueError("SECRET_KEY must be a unique random value, not a development placeholder")
+                raise ValueError("SECRET_KEY must be replaced with a unique random value")
             if len(self.secret_key) < 32:
                 raise ValueError("SECRET_KEY must contain at least 32 characters in production")
+            if len(set(self.secret_key)) < 12:
+                raise ValueError("SECRET_KEY must contain sufficient random character diversity")
             database = make_url(self.database_url)
             database_password = (database.password or "").strip().lower()
             if (
