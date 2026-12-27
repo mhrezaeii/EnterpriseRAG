@@ -75,13 +75,12 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
         offset = 0
         for index, record in enumerate(value):
             rendered = json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False)
-            text = f"Record {index + 1}:\\n{rendered}"
+            text = f"Record {index + 1}:\n{rendered}"
             record_blocks.append(NormalizedBlock(block_type="json", text=text, source_start=offset, section=f"JSON record {index + 1}", json_path=f"$[{index}]"))
             offset += len(text) + 1
         return NormalizedDocument(".json", title, tuple(record_blocks), {"root_type": "list", "record_count": len(record_blocks), "leaf_count": len(record_blocks), "max_depth": 1})
 
     stack: list[tuple[Any, str, int]] = [(value, "$", 0)]
-    blocks: list[NormalizedBlock] = []
     blocks: list[NormalizedBlock] = []
     offset = 0
     observed_depth = 0
@@ -147,7 +146,7 @@ def _parse_jsonl(path: Path, title: str | None) -> NormalizedDocument:
                 if value is None:
                     continue
                 rendered = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
-                text = f"Record {record_count + 1} (line {line_number}):\\n{rendered}"
+                text = f"Record {record_count + 1} (line {line_number}):\n{rendered}"
                 blocks.append(NormalizedBlock(block_type="json", text=text, source_start=offset, section=f"JSONL record {record_count + 1}", json_path=f"$[{record_count}]"))
                 offset += len(text) + 1
                 record_count += 1
