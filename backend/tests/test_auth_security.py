@@ -62,6 +62,7 @@ async def test_login_resolves_tenant_slug_and_still_requires_membership(monkeypa
     assert response.access_token == "signed-token"
     assert response.expires_in == 1800
 
+
 def test_password_hash_verifies_only_original_password() -> None:
     encoded = hash_password("a-long-test-password")
     assert encoded != "a-long-test-password"
