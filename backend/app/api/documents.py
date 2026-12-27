@@ -184,10 +184,10 @@ async def preview_document(document_id: uuid.UUID, session: SessionDep, context:
         raise HTTPException(status_code=404, detail="Document source not found")
 
     extension = Path(version.source_filename).suffix.lower()
-    if extension not in {".txt", ".md", ".markdown"}:
+    if extension not in {".txt", ".md", ".markdown", ".json"}:
         raise HTTPException(
             status_code=415,
-            detail="Inline preview is available only for plain-text and Markdown documents",
+            detail="Inline preview is available only for plain-text, Markdown, and JSON documents",
         )
 
     handle = tempfile.NamedTemporaryFile(prefix="enterprise-rag-preview-", suffix=".txt", delete=False)
