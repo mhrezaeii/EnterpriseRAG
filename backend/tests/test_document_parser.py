@@ -202,3 +202,80 @@ def test_normalized_text_representation_preserves_original_content(tmp_path: Pat
     assert normalized.blocks[0].block_type == "markdown"
     assert normalized.blocks[0].text == content
     assert normalized.to_text_segments()[0].text == content
+
+
+def test_json_parser_preserves_nested_paths_arrays_and_unicode(tmp_path: Path) -> None:
+    source = tmp_path / "company.json"
+    source.write_text(
+        '{"company":{"name":"دژو","employees":[{"name":"Ada"},{"name":"Lin"}]},"active":true}',
+        encoding="utf-8",
+    )
+
+    normalized = parse_document(source, ".json", title="company")
+
+    assert normalized.source_format == ".json"
+    assert normalized.title == "company"
+    assert normalized.metadata == {"root_type": "dict", "leaf_count": 4, "max_depth": 4}
+    assert [block.json_path for block in normalized.blocks] == [
+        "$.company.name",
+        "$.company.employees[0].name",
+        "$.company.employees[1].name",
+        "$.active",
+    ]
+    assert "JSON path: $.company.name\nValue: دژو" in normalized.blocks[0].text
+    assert normalized.blocks[1].section == "JSON: $.company.employees[0].name"
+    assert normalized.to_text_segments()[0].section == "JSON: $.company.name"
+
+
+def test_json_parser_supports_non_identifier_keys_and_empty_containers(tmp_path: Path) -> None:
+    source = tmp_path / "edge-cases.json"
+    source.write_text('{"display name":"Ada","empty_object":{},"empty_array":[]}', encoding="utf-8")
+
+    segments = extract_segments(source, ".json")
+
+    assert len(segments) == 3
+    assert '$["display name"]' in segments[0].text
+    assert "Value: {}" in segments[1].text
+    assert "Value: []" in segments[2].text
+
+
+def test_json_parser_rejects_invalid_json(tmp_path: Path) -> None:
+    import pytest
+
+    source = tmp_path / "invalid.json"
+    source.write_text('{"name": }', encoding="utf-8")
+
+    with pytest.raises(ValueError, match="Invalid JSON document"):
+        parse_document(source, ".json")
+
+
+def test_json_parser_rejects_duplicate_keys_and_nonstandard_constants(tmp_path: Path) -> None:
+    import pytest
+
+    duplicate = tmp_path / "duplicate.json"
+    duplicate.write_text('{"role":"user","role":"admin"}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Duplicate JSON object key"):
+        parse_document(duplicate, ".json")
+
+    nonstandard = tmp_path / "nan.json"
+    nonstandard.write_text('{"score":NaN}', encoding="utf-8")
+    with pytest.raises(ValueError, match="Non-standard JSON constant"):
+        parse_document(nonstandard, ".json")
+
+
+def test_json_parser_enforces_maximum_nesting_depth(tmp_path: Path) -> None:
+    import pytest
+    from app.services.document_parser import MAX_JSON_DEPTH
+
+    source = tmp_path / "deep.json"
+    source.write_text('{"a":' * (MAX_JSON_DEPTH + 1) + '"value"' + '}' * (MAX_JSON_DEPTH + 1), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="maximum depth"):
+        parse_document(source, ".json")
+
+
+def test_json_extension_and_content_type_are_registered() -> None:
+    from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
+
+    assert ".json" in SUPPORTED_EXTENSIONS
+    assert "application/json" in CONTENT_TYPES[".json"]
