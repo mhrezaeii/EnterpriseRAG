@@ -41,9 +41,7 @@ async def register(payload: RegisterRequest, session: SessionDep):
 @router.post("/login", response_model=TokenResponse)
 async def login(payload: LoginRequest, session: SessionDep):
     tenant_filter = (
-        Tenant.id == payload.tenant_id
-        if payload.tenant_id is not None
-        else Tenant.slug == payload.tenant_slug
+        Tenant.id == payload.tenant_id if payload.tenant_id is not None else Tenant.slug == payload.tenant_slug
     )
     statement = (
         select(User, Membership)
