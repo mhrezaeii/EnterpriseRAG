@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/lib/security/same-origin";
 
 const API_BASE = (process.env.ENTERPRISERAG_API_INTERNAL_URL ?? "http://localhost:8000/api/v1").replace(/\/+$/, "");
 const COOKIE_NAME = "enterprise_rag_session";
@@ -7,11 +8,8 @@ type RouteContext = { params: Promise<{ path: string[] }> };
 
 async function proxyRequest(request: NextRequest, context: RouteContext) {
   const method = request.method.toUpperCase();
-  if (method !== "GET" && method !== "HEAD") {
-    const origin = request.headers.get("origin");
-    if (origin !== request.nextUrl.origin) {
-      return NextResponse.json({ detail: "Cross-origin request rejected" }, { status: 403 });
-    }
+  if (method !== "GET" && method !== "HEAD" && !isSameOriginRequest(request)) {
+    return NextResponse.json({ detail: "Cross-origin request rejected" }, { status: 403 });
   }
 
   const token = request.cookies.get(COOKIE_NAME)?.value;
