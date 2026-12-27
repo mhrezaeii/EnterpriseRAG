@@ -77,9 +77,7 @@ async def test_preview_returns_plain_text_with_safe_headers_and_cleans_temp_file
 async def test_preview_denies_member_without_collection_read_grant(monkeypatch) -> None:
     document, version = _preview_records()
     storage = _MemoryStorage()
-    session, permission_check = _patch_preview_dependencies(
-        monkeypatch, document, version, storage, allowed=False
-    )
+    session, permission_check = _patch_preview_dependencies(monkeypatch, document, version, storage, allowed=False)
     context = _preview_context()
 
     with pytest.raises(HTTPException) as error:
@@ -170,9 +168,7 @@ async def test_preview_scopes_document_lookup_to_authenticated_tenant(monkeypatc
 async def test_download_requires_collection_read_permission(monkeypatch) -> None:
     document, version = _preview_records()
     storage = _MemoryStorage()
-    session, permission_check = _patch_preview_dependencies(
-        monkeypatch, document, version, storage, allowed=False
-    )
+    session, permission_check = _patch_preview_dependencies(monkeypatch, document, version, storage, allowed=False)
 
     with pytest.raises(HTTPException) as error:
         await download_document(document.id, session, _preview_context())
