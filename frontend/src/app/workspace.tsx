@@ -84,6 +84,7 @@ export default function Workspace() {
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.detail ?? "Registration failed");
+        setRegisterMode(false);
         await signIn();
       } else {
         await signIn();
