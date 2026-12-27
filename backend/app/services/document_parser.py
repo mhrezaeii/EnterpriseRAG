@@ -1,4 +1,7 @@
+import json
+import re
 from pathlib import Path
+from typing import Any
 
 from docx import Document as DocxDocument
 from openpyxl import load_workbook
@@ -9,14 +12,17 @@ from app.services.chunking import TextSegment
 from app.services.normalized_document import NormalizedBlock, NormalizedDocument
 
 
-SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".xlsx"}
+SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".markdown", ".xlsx", ".json"}
 CONTENT_TYPES = {
     ".pdf": {"application/pdf"},
     ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
     ".txt": {"text/plain"},
     ".md": {"text/markdown", "text/plain"},
+    ".markdown": {"text/markdown", "text/plain"},
     ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+    ".json": {"application/json"},
 }
+MAX_JSON_DEPTH = 64
 
 
 def _cell_text(value: object) -> str:
@@ -26,6 +32,87 @@ def _cell_text(value: object) -> str:
     if callable(isoformat):
         return isoformat()
     return str(value).strip()
+
+
+def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    result: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"Duplicate JSON object key: {key!r}")
+        result[key] = value
+    return result
+
+
+def _reject_nonstandard_json_constant(value: str) -> None:
+    raise ValueError(f"Non-standard JSON constant is not allowed: {value}")
+
+
+def _json_path_for_key(parent: str, key: str) -> str:
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
+        return f"{parent}.{key}"
+    return f"{parent}[{json.dumps(key, ensure_ascii=False)}]"
+
+
+def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
+    max_depth = MAX_JSON_DEPTH
+    try:
+        value = json.loads(
+            path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=_reject_duplicate_json_keys,
+            parse_constant=_reject_nonstandard_json_constant,
+        )
+    except UnicodeDecodeError as exc:
+        raise ValueError("JSON document must be UTF-8 encoded") from exc
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"Invalid JSON document at line {exc.lineno}, column {exc.colno}") from exc
+    except RecursionError as exc:
+        raise ValueError(f"JSON nesting exceeds the maximum depth of {max_depth}") from exc
+
+    stack: list[tuple[Any, str, int]] = [(value, "$", 0)]
+    blocks: list[NormalizedBlock] = []
+    offset = 0
+    observed_depth = 0
+    while stack:
+        current, json_path, depth = stack.pop()
+        observed_depth = max(observed_depth, depth)
+        if depth > max_depth:
+            raise ValueError(f"JSON nesting exceeds the maximum depth of {max_depth}")
+        if isinstance(current, dict) and current:
+            for key, child in reversed(list(current.items())):
+                stack.append((child, _json_path_for_key(json_path, key), depth + 1))
+            continue
+        if isinstance(current, list) and current:
+            for index in range(len(current) - 1, -1, -1):
+                stack.append((current[index], f"{json_path}[{index}]", depth + 1))
+            continue
+
+        rendered_value = (
+            current
+            if isinstance(current, str)
+            else json.dumps(current, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+        )
+        text = f"JSON path: {json_path}\nValue: {rendered_value}"
+        blocks.append(
+            NormalizedBlock(
+                block_type="json",
+                text=text,
+                source_start=offset,
+                section=f"JSON: {json_path}",
+                json_path=json_path,
+            )
+        )
+        offset += len(text) + 1
+
+    return NormalizedDocument(
+        ".json",
+        title,
+        tuple(blocks),
+        {
+            "root_type": type(value).__name__,
+            "leaf_count": len(blocks),
+            "max_depth": observed_depth,
+        },
+    )
 
 
 def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
@@ -98,6 +185,9 @@ def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
 
 def parse_document(path: Path, extension: str, *, title: str | None = None) -> NormalizedDocument:
     """Parse supported formats into a canonical block model with source coordinates."""
+    if extension == ".json":
+        return _parse_json(path, title)
+
     if extension == ".pdf":
         reader = PdfReader(str(path))
         blocks: list[NormalizedBlock] = []
@@ -137,7 +227,7 @@ def parse_document(path: Path, extension: str, *, title: str | None = None) -> N
         return _parse_xlsx(path, title)
 
     text = path.read_text(encoding="utf-8-sig")
-    blocks = (NormalizedBlock("markdown" if extension == ".md" else "text", text),) if text else ()
+    blocks = (NormalizedBlock("markdown" if extension in {".md", ".markdown"} else "text", text),) if text else ()
     return NormalizedDocument(extension, title, blocks)
 
 

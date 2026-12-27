@@ -436,7 +436,7 @@ export default function Workspace() {
         <header className="topbar"><div className="breadcrumbs">Workspace <span>/</span> Overview</div><div className="topbar-actions"><span className="environment"><i className="live-dot" /> LIVE API</span><div className="user-avatar">U</div></div></header>
         <div className="content">
           <div className="eyebrow">KNOWLEDGE OPERATIONS</div>
-          <div className="page-heading"><div><h1>Your knowledge, connected.</h1><p>Manage permission-aware collections and retrieve evidence from your documents.</p></div><label className="primary-button upload-button">＋ Add documents<input type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.markdown" onChange={uploadDocument} disabled={busy || !selectedCollectionId} /></label></div>
+          <div className="page-heading"><div><h1>Your knowledge, connected.</h1><p>Manage permission-aware collections and retrieve evidence from your documents.</p></div><label className="primary-button upload-button">＋ Add documents<input type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.markdown,.json" onChange={uploadDocument} disabled={busy || !selectedCollectionId} /></label></div>
           {notice && <div className="success-notice" role="status">{notice}</div>}
           {error && <div className="error-notice" role="alert">{error}</div>}
           <div className="stats-grid">
@@ -464,9 +464,9 @@ export default function Workspace() {
           </div>
 
           <section className="panel-card section-card" id="documents">
-            <div className="panel-heading"><div><h2>Documents</h2><p>Upload supported files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
+            <div className="panel-heading"><div><h2>Documents</h2><p>Upload PDF, DOCX, XLSX, TXT, Markdown or JSON files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
             {uploadJob && <div className="job-status"><span>Latest ingestion: <strong>{uploadJob.status}</strong>{uploadJob.error_message ? ` — ${uploadJob.error_message}` : ""}</span><button className="secondary-button" onClick={refreshJob}>Refresh status</button></div>}
-            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT or Markdown.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button><button className="small-link danger-link" onClick={() => void deleteDocument(item.id, item.title)}>Delete</button></div></div>)}</div>}
+            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT, Markdown or JSON.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button><button className="small-link danger-link" onClick={() => void deleteDocument(item.id, item.title)}>Delete</button></div></div>)}</div>}
           </section>
 
           <section className="panel-card section-card" id="search">

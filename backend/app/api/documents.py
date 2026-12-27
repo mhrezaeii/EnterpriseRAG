@@ -44,10 +44,11 @@ async def upload_document(
 
     filename = Path(file.filename or "upload").name
     extension = Path(filename).suffix.lower()
-    if extension not in {".pdf", ".docx", ".xlsx", ".txt", ".md", ".markdown"}:
-        raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown")
     if extension not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(status_code=415, detail="Unsupported file extension")
+        raise HTTPException(
+            status_code=415,
+            detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown, JSON",
+        )
     content_type = (file.content_type or "").lower()
     if content_type not in CONTENT_TYPES[extension]:
         raise HTTPException(status_code=415, detail="File extension and content type do not match")
@@ -184,10 +185,10 @@ async def preview_document(document_id: uuid.UUID, session: SessionDep, context:
         raise HTTPException(status_code=404, detail="Document source not found")
 
     extension = Path(version.source_filename).suffix.lower()
-    if extension not in {".txt", ".md", ".markdown"}:
+    if extension not in {".txt", ".md", ".markdown", ".json"}:
         raise HTTPException(
             status_code=415,
-            detail="Inline preview is available only for plain-text and Markdown documents",
+            detail="Inline preview is available only for plain-text, Markdown, and JSON documents",
         )
 
     handle = tempfile.NamedTemporaryFile(prefix="enterprise-rag-preview-", suffix=".txt", delete=False)
