@@ -14,30 +14,33 @@ from app.core.security import create_access_token, decode_access_token, hash_pas
 from app.schemas.auth import ChangePasswordRequest, LoginRequest
 
 
-def test_login_request_accepts_tenant_slug() -> None:
-    payload = LoginRequest(email="user@example.com", password="long-enough", tenant_slug="dazho")
-    assert payload.tenant_slug == "dazho"
-    assert payload.tenant_id is None
+def test_login_request_accepts_only_email_and_password() -> None:
+    payload = LoginRequest(email="user@example.com", password="long-enough")
+    assert payload.email == "user@example.com"
+    assert payload.password == "long-enough"
 
 
-def test_login_request_keeps_legacy_tenant_uuid_support() -> None:
-    tenant_id = uuid.uuid4()
-    payload = LoginRequest(email="user@example.com", password="long-enough", tenant_id=tenant_id)
-    assert payload.tenant_id == tenant_id
-    assert payload.tenant_slug is None
+@pytest.mark.parametrize("tenant_field", ["tenant_id", "tenant_slug", "organization_slug"])
+def test_login_request_rejects_client_supplied_tenant_identifiers(tenant_field: str) -> None:
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        LoginRequest(email="user@example.com", password="long-enough", **{tenant_field: "dazho"})
 
 
-@pytest.mark.parametrize(
-    "tenant_fields",
-    [{}, {"tenant_id": uuid.uuid4(), "tenant_slug": "dazho"}],
-)
-def test_login_request_requires_exactly_one_tenant_selector(tenant_fields: dict) -> None:
-    with pytest.raises(ValidationError, match="exactly one"):
-        LoginRequest(email="user@example.com", password="long-enough", **tenant_fields)
+def test_register_request_rejects_client_supplied_organization_slug() -> None:
+    from app.schemas.auth import RegisterRequest
+
+    with pytest.raises(ValidationError, match="Extra inputs are not permitted"):
+        RegisterRequest(
+            email="user@example.com",
+            password="long-enough-password",
+            display_name="User",
+            organization_name="Example Org",
+            organization_slug="example-org",
+        )
 
 
 @pytest.mark.asyncio
-async def test_login_resolves_tenant_slug_and_still_requires_membership(monkeypatch) -> None:
+async def test_login_resolves_default_workspace_from_first_membership(monkeypatch) -> None:
     tenant_id, user_id = uuid.uuid4(), uuid.uuid4()
     user = SimpleNamespace(id=user_id, password_hash="stored-hash", auth_version=2)
     membership = SimpleNamespace(tenant_id=tenant_id)
@@ -51,14 +54,15 @@ async def test_login_resolves_tenant_slug_and_still_requires_membership(monkeypa
     )
 
     response = await login(
-        LoginRequest(email="user@example.com", password="correct-password", tenant_slug="dazho"),
+        LoginRequest(email="user@example.com", password="correct-password"),
         session,
     )
 
     statement = session.execute.await_args.args[0]
     compiled = str(statement.compile(compile_kwargs={"literal_binds": True}))
-    assert "tenants.slug" in compiled
     assert "memberships.tenant_id" in compiled
+    assert "memberships.created_at" in compiled
+    assert "LIMIT" in compiled.upper()
     assert response.access_token == "signed-token"
     assert response.expires_in == 1800
 
