@@ -283,7 +283,7 @@ def test_json_extension_and_content_type_are_registered() -> None:
 
 def test_jsonl_parser_preserves_records_unicode_and_line_numbers(tmp_path: Path) -> None:
     source = tmp_path / "chat.jsonl"
-    source.write_text('{"role":"user","content":"سلام"}\\n\\n{"role":"assistant","content":"درود"}\\n', encoding="utf-8")
+    source.write_text('{"role":"user","content":"سلام"}\n\n{"role":"assistant","content":"درود"}\n', encoding="utf-8")
     normalized = parse_document(source, ".jsonl", title="chat")
     assert normalized.source_format == ".jsonl"
     assert normalized.metadata["record_count"] == 2
@@ -295,7 +295,7 @@ def test_jsonl_parser_preserves_records_unicode_and_line_numbers(tmp_path: Path)
 def test_jsonl_parser_reports_invalid_record_line(tmp_path: Path) -> None:
     import pytest
     source = tmp_path / "broken.jsonl"
-    source.write_text('{"ok":true}\\n{invalid}\\n', encoding="utf-8")
+    source.write_text('{"ok":true}\n{invalid}\n', encoding="utf-8")
     with pytest.raises(ValueError, match="line 2"):
         parse_document(source, ".jsonl")
 
