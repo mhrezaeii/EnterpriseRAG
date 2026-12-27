@@ -3,7 +3,7 @@ from typing import Any, Literal
 
 from app.services.chunking import TextSegment
 
-BlockType = Literal["paragraph", "heading", "table", "text", "markdown"]
+BlockType = Literal["paragraph", "heading", "table", "text", "markdown", "json"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -19,7 +19,7 @@ class NormalizedBlock:
     row_start: int | None = None
     row_end: int | None = None
     table_headers: tuple[str, ...] = ()
-    table_rows: tuple[tuple[str, ...], ...] = ()
+    table_rows: tuple[tuple[str, ...], ...] = ()\n    json_path: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
