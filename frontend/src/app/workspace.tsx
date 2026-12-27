@@ -211,6 +211,18 @@ export default function Workspace() {
     }
   }
 
+  useEffect(() => {
+    if (!authenticated || !uploadJob || !["queued", "processing"].includes(uploadJob.status)) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      api<IngestionJob>(`/documents/jobs/${uploadJob.id}`).then((job) => {
+        if (!active) return;
+        setUploadJob(job);
+        setDocuments((items) => items.map((item) => item.id === job.document_id ? { ...item, status: job.status === "completed" ? "ready" : job.status } : item));
+      }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not refresh ingestion status"); });
+    }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [authenticated, uploadJob?.id, uploadJob?.status]);
   async function previewDocument(documentId: string) {
     if (!authenticated) return;
     const previewWindow = window.open("about:blank", "_blank");
