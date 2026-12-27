@@ -76,9 +76,25 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
         for index, record in enumerate(value):
             rendered = json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False)
             text = f"Record {index + 1}:\n{rendered}"
-            record_blocks.append(NormalizedBlock(block_type="json", text=text, source_start=offset, section=f"JSON record {index + 1}", json_path=f"$[{index}]"))
+            record_blocks.append(
+                NormalizedBlock(
+                    block_type="json",
+                    text=text,
+                    source_start=offset,
+                    section=f"JSON record {index + 1}",
+                    json_path=f"$[{index}]",
+                )
+            )
             offset += len(text) + 1
-        return NormalizedDocument(".json", title, tuple(record_blocks), {"root_type": "list", "record_count": len(record_blocks), "leaf_count": len(record_blocks), "max_depth": 1})
+        return NormalizedDocument(
+            ".json", title, tuple(record_blocks),
+            {
+                "root_type": "list",
+                "record_count": len(record_blocks),
+                "leaf_count": len(record_blocks),
+                "max_depth": 1,
+            },
+        )
 
     stack: list[tuple[Any, str, int]] = [(value, "$", 0)]
     blocks: list[NormalizedBlock] = []
@@ -140,19 +156,35 @@ def _parse_jsonl(path: Path, title: str | None) -> NormalizedDocument:
                 if not line:
                     continue
                 try:
-                    value = json.loads(line, object_pairs_hook=_reject_duplicate_json_keys, parse_constant=_reject_nonstandard_json_constant)
+                    value = json.loads(
+                        line,
+                        object_pairs_hook=_reject_duplicate_json_keys,
+                        parse_constant=_reject_nonstandard_json_constant,
+                    )
                 except (json.JSONDecodeError, ValueError) as exc:
                     raise ValueError(f"Invalid JSONL record at line {line_number}: {exc}") from exc
                 if value is None:
                     continue
                 rendered = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
                 text = f"Record {record_count + 1} (line {line_number}):\n{rendered}"
-                blocks.append(NormalizedBlock(block_type="json", text=text, source_start=offset, section=f"JSONL record {record_count + 1}", json_path=f"$[{record_count}]"))
+                blocks.append(
+                    NormalizedBlock(
+                        block_type="json",
+                        text=text,
+                        source_start=offset,
+                        section=f"JSONL record {record_count + 1}",
+                        json_path=f"$[{record_count}]",
+                    )
+                )
                 offset += len(text) + 1
                 record_count += 1
     except UnicodeDecodeError as exc:
         raise ValueError("JSONL document must be UTF-8 encoded") from exc
-    return NormalizedDocument(".jsonl", title, tuple(blocks), {"root_type": "jsonl", "record_count": record_count, "leaf_count": record_count})
+    return NormalizedDocument(
+        ".jsonl", title, tuple(blocks),
+        {"root_type": "jsonl", "record_count": record_count, "leaf_count": record_count},
+    )
+
 
 def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
     workbook = load_workbook(path, read_only=True, data_only=False)
