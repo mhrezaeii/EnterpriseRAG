@@ -312,3 +312,12 @@ def test_jsonl_extension_and_content_types_are_registered() -> None:
     from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
     assert ".jsonl" in SUPPORTED_EXTENSIONS
     assert "application/x-ndjson" in CONTENT_TYPES[".jsonl"]
+
+def test_json_top_level_record_array_keeps_each_object_intact(tmp_path: Path) -> None:
+    source = tmp_path / "conversations.json"
+    source.write_text('[{"messages":[{"role":"user","content":"سلام"},{"role":"assistant","content":"درود"}]}]', encoding="utf-8")
+    normalized = parse_document(source, ".json")
+    assert normalized.metadata["record_count"] == 1
+    assert len(normalized.blocks) == 1
+    assert '"role": "user"' in normalized.blocks[0].text
+    assert '"role": "assistant"' in normalized.blocks[0].text
