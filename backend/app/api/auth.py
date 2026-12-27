@@ -40,10 +40,14 @@ async def register(payload: RegisterRequest, session: SessionDep):
 
 @router.post("/login", response_model=TokenResponse)
 async def login(payload: LoginRequest, session: SessionDep):
+    tenant_filter = (
+        Tenant.id == payload.tenant_id if payload.tenant_id is not None else Tenant.slug == payload.tenant_slug
+    )
     statement = (
         select(User, Membership)
         .join(Membership, Membership.user_id == User.id)
-        .where(User.email == payload.email.lower(), Membership.tenant_id == payload.tenant_id)
+        .join(Tenant, Tenant.id == Membership.tenant_id)
+        .where(User.email == payload.email.lower(), tenant_filter)
     )
     row = (await session.execute(statement)).first()
     if row is None or not verify_password(payload.password, row[0].password_hash):

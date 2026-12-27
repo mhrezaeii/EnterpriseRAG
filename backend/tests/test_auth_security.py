@@ -9,9 +9,58 @@ from pydantic import ValidationError
 
 from app.core.config import DEFAULT_DEVELOPMENT_DATABASE_URL, DEFAULT_DEVELOPMENT_SECRET, Settings
 from app.api.dependencies import TenantContext, get_tenant_context
-from app.api.auth import change_password
+from app.api.auth import change_password, login
 from app.core.security import create_access_token, decode_access_token, hash_password, verify_password
-from app.schemas.auth import ChangePasswordRequest
+from app.schemas.auth import ChangePasswordRequest, LoginRequest
+
+
+def test_login_request_accepts_tenant_slug() -> None:
+    payload = LoginRequest(email="user@example.com", password="long-enough", tenant_slug="dazho")
+    assert payload.tenant_slug == "dazho"
+    assert payload.tenant_id is None
+
+
+def test_login_request_keeps_legacy_tenant_uuid_support() -> None:
+    tenant_id = uuid.uuid4()
+    payload = LoginRequest(email="user@example.com", password="long-enough", tenant_id=tenant_id)
+    assert payload.tenant_id == tenant_id
+    assert payload.tenant_slug is None
+
+
+@pytest.mark.parametrize(
+    "tenant_fields",
+    [{}, {"tenant_id": uuid.uuid4(), "tenant_slug": "dazho"}],
+)
+def test_login_request_requires_exactly_one_tenant_selector(tenant_fields: dict) -> None:
+    with pytest.raises(ValidationError, match="exactly one"):
+        LoginRequest(email="user@example.com", password="long-enough", **tenant_fields)
+
+
+@pytest.mark.asyncio
+async def test_login_resolves_tenant_slug_and_still_requires_membership(monkeypatch) -> None:
+    tenant_id, user_id = uuid.uuid4(), uuid.uuid4()
+    user = SimpleNamespace(id=user_id, password_hash="stored-hash", auth_version=2)
+    membership = SimpleNamespace(tenant_id=tenant_id)
+    result = SimpleNamespace(first=lambda: (user, membership))
+    session = SimpleNamespace(execute=AsyncMock(return_value=result))
+    monkeypatch.setattr("app.api.auth.verify_password", Mock(return_value=True))
+    monkeypatch.setattr("app.api.auth.create_access_token", Mock(return_value="signed-token"))
+    monkeypatch.setattr(
+        "app.api.auth.get_settings",
+        Mock(return_value=SimpleNamespace(access_token_expire_minutes=30)),
+    )
+
+    response = await login(
+        LoginRequest(email="user@example.com", password="correct-password", tenant_slug="dazho"),
+        session,
+    )
+
+    statement = session.execute.await_args.args[0]
+    compiled = str(statement.compile(compile_kwargs={"literal_binds": True}))
+    assert "tenants.slug" in compiled
+    assert "memberships.tenant_id" in compiled
+    assert response.access_token == "signed-token"
+    assert response.expires_in == 1800
 
 
 def test_password_hash_verifies_only_original_password() -> None:

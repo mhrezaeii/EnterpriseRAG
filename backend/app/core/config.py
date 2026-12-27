@@ -7,9 +7,7 @@ from sqlalchemy.engine import make_url
 
 
 DEFAULT_DEVELOPMENT_SECRET = "local-development-secret-change-before-deploy-32chars"
-DEFAULT_DEVELOPMENT_DATABASE_URL = (
-    "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
-)
+DEFAULT_DEVELOPMENT_DATABASE_URL = "postgresql+asyncpg://enterprise_rag:enterprise_rag@localhost:5432/enterprise_rag"
 
 
 class Settings(BaseSettings):

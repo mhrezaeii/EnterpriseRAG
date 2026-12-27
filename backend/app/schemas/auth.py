@@ -1,5 +1,5 @@
 import uuid
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, model_validator
 
 
 class RegisterRequest(BaseModel):
@@ -18,7 +18,19 @@ class ChangePasswordRequest(BaseModel):
 class LoginRequest(BaseModel):
     email: EmailStr
     password: str = Field(min_length=1, max_length=128)
-    tenant_id: uuid.UUID
+    tenant_id: uuid.UUID | None = None
+    tenant_slug: str | None = Field(
+        default=None,
+        min_length=2,
+        max_length=80,
+        pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    )
+
+    @model_validator(mode="after")
+    def validate_tenant_selector(self) -> "LoginRequest":
+        if (self.tenant_id is None) == (self.tenant_slug is None):
+            raise ValueError("Provide exactly one of tenant_id or tenant_slug")
+        return self
 
 
 class TokenResponse(BaseModel):
