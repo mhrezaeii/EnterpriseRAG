@@ -114,6 +114,7 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
         },
     )
 
+
 def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
     workbook = load_workbook(path, read_only=True, data_only=False)
     blocks: list[NormalizedBlock] = []
