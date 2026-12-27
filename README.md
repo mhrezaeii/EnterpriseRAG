@@ -11,7 +11,7 @@ EnterpriseRAG demonstrates end-to-end Forward Deployed AI Engineering: integrati
 - FastAPI application with versioned API routing and structured request logging.
 - SQLAlchemy 2 async persistence, PostgreSQL, Alembic migrations, and pgvector.
 - Tenant identity, Argon2 password hashing, signed JWT authentication, membership revalidation, and collection read/write grants.
-- Tenant-scoped PDF, DOCX, TXT, and Markdown upload with size/type validation and SHA-256 duplicate detection.
+- Tenant-scoped PDF, DOCX, XLSX, TXT, Markdown, and JSON upload with size/type validation and SHA-256 duplicate detection. JSON ingestion preserves nested object/array paths for retrieval.
 - Provenance-aware extraction and chunking with document versions, page/section metadata, and 384-dimensional embeddings.
 - Durable PostgreSQL ingestion queue with atomic job claiming, worker leases, retries, and crash recovery.
 - Local filesystem and S3-compatible storage adapters.
@@ -62,7 +62,7 @@ Register an organization with `POST /api/v1/auth/register` using `email`, `passw
 - `GET /api/v1/conversations`: list the authenticated user's conversations in the active tenant.
 - `GET /api/v1/conversations/{conversation_id}`: read a conversation and its ordered messages, citations, and diagnostics. Other users' and tenants' conversations are concealed with `404`.
 - `GET /api/v1/members` and `GET /api/v1/audit-events`: inspect tenant membership and admin audit events, subject to role authorization.
-- `GET /api/v1/documents/{document_id}/preview` and `/download`: read source content only after current tenant and collection permission checks. Inline preview supports text and Markdown only.
+- `GET /api/v1/documents/{document_id}/preview` and `/download`: read source content only after current tenant and collection permission checks. Inline preview supports text, Markdown, and JSON as safely sandboxed plain text.
 
 Set a strong, unique `SECRET_KEY` and strong database credentials outside local development; rotate them securely and never commit production secrets. Use `bash scripts/backup-postgres.sh` for a restricted custom-format backup. Restore is destructive and requires `RESTORE_CONFIRM=YES bash scripts/restore-postgres.sh <backup-file>`; perform a recovery drill before relying on it.
 
@@ -81,7 +81,7 @@ EnterpriseRAG aims to provide a controlled knowledge interface where users can a
 ## Planned capabilities
 | Area | Capability |
 |---|---|
-| Document intelligence | PDF, DOCX, TXT, Markdown and spreadsheet ingestion; extraction metadata; page/section provenance |
+| Document intelligence | PDF, DOCX, XLSX, TXT, Markdown, JSON and spreadsheet ingestion; JSON path metadata; page/section provenance |
 | Retrieval | Vector search, lexical search, hybrid fusion, tenant-scoped collection filtering |
 | Ranking | Configurable reranking pipeline |
 | Answering | Evidence-constrained generation, abstention, citation validation |
