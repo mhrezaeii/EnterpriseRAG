@@ -53,7 +53,7 @@ def _json_path_for_key(parent: str, key: str) -> str:
 
 
 def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
-    max_depth = 64
+    max_depth = MAX_JSON_DEPTH
     try:
         value = json.loads(
             path.read_text(encoding="utf-8-sig"),
