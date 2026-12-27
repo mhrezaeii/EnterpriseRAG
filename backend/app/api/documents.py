@@ -44,10 +44,11 @@ async def upload_document(
 
     filename = Path(file.filename or "upload").name
     extension = Path(filename).suffix.lower()
-    if extension not in {".pdf", ".docx", ".xlsx", ".txt", ".md", ".markdown"}:
-        raise HTTPException(status_code=415, detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown")
     if extension not in SUPPORTED_EXTENSIONS:
-        raise HTTPException(status_code=415, detail="Unsupported file extension")
+        raise HTTPException(
+            status_code=415,
+            detail="Supported formats: PDF, DOCX, XLSX, TXT, Markdown, JSON",
+        )
     content_type = (file.content_type or "").lower()
     if content_type not in CONTENT_TYPES[extension]:
         raise HTTPException(status_code=415, detail="File extension and content type do not match")
