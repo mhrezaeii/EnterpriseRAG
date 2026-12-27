@@ -37,7 +37,7 @@ async def register(payload: RegisterRequest, session: SessionDep):
         return RegisterResponse(user=user)
     except IntegrityError as exc:
         await session.rollback()
-        raise HTTPException(status_code=409, detail="Email or organization slug is already registered") from exc
+        raise HTTPException(status_code=409, detail="Email is already registered") from exc
 
 
 @router.post("/login", response_model=TokenResponse)
