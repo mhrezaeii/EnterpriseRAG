@@ -14,7 +14,6 @@ from app.core.security import create_access_token, decode_access_token, hash_pas
 from app.schemas.auth import ChangePasswordRequest, LoginRequest
 
 
-
 def test_login_request_accepts_tenant_slug() -> None:
     payload = LoginRequest(email="user@example.com", password="long-enough", tenant_slug="dazho")
     assert payload.tenant_slug == "dazho"
