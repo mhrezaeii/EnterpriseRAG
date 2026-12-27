@@ -199,3 +199,18 @@ async def test_download_returns_attachment_and_removes_temporary_file(monkeypatc
     assert response.background is not None
     await response.background()
     assert not storage.path.exists()
+
+
+@pytest.mark.asyncio
+async def test_json_preview_is_allowed_as_safe_plain_text(monkeypatch) -> None:
+    document, version = _preview_records("company.json")
+    storage = _MemoryStorage(b'{"company":{"name":"Dazho"}}')
+    session, _ = _patch_preview_dependencies(monkeypatch, document, version, storage)
+
+    response = await preview_document(document.id, session, _preview_context())
+
+    assert response.body == b'{"company":{"name":"Dazho"}}'
+    assert response.media_type == "text/plain"
+    assert response.headers["x-content-type-options"] == "nosniff"
+    assert response.headers["content-security-policy"] == "default-src 'none'; sandbox"
+    assert storage.path is not None and not storage.path.exists()
