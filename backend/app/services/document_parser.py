@@ -12,7 +12,7 @@ from app.services.chunking import TextSegment
 from app.services.normalized_document import NormalizedBlock, NormalizedDocument
 
 
-SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".markdown", ".xlsx", ".json"}
+SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".markdown", ".xlsx", ".json", ".jsonl"}
 CONTENT_TYPES = {
     ".pdf": {"application/pdf"},
     ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
@@ -21,6 +21,7 @@ CONTENT_TYPES = {
     ".markdown": {"text/markdown", "text/plain"},
     ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
     ".json": {"application/json"},
+    ".jsonl": {"application/json", "application/jsonl", "application/x-ndjson", "application/ndjson", "text/plain"},
 }
 MAX_JSON_DEPTH = 64
 
@@ -68,6 +69,33 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
     except RecursionError as exc:
         raise ValueError(f"JSON nesting exceeds the maximum depth of {max_depth}") from exc
 
+    # Preserve object records in top-level arrays (for example conversation exports).
+    if isinstance(value, list) and value and all(isinstance(item, dict) for item in value):
+        record_blocks: list[NormalizedBlock] = []
+        offset = 0
+        for index, record in enumerate(value):
+            rendered = json.dumps(record, ensure_ascii=False, indent=2, allow_nan=False)
+            text = f"Record {index + 1}:\n{rendered}"
+            record_blocks.append(
+                NormalizedBlock(
+                    block_type="json",
+                    text=text,
+                    source_start=offset,
+                    section=f"JSON record {index + 1}",
+                    json_path=f"$[{index}]",
+                )
+            )
+            offset += len(text) + 1
+        return NormalizedDocument(
+            ".json", title, tuple(record_blocks),
+            {
+                "root_type": "list",
+                "record_count": len(record_blocks),
+                "leaf_count": len(record_blocks),
+                "max_depth": 1,
+            },
+        )
+
     stack: list[tuple[Any, str, int]] = [(value, "$", 0)]
     blocks: list[NormalizedBlock] = []
     offset = 0
@@ -77,6 +105,8 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
         observed_depth = max(observed_depth, depth)
         if depth > max_depth:
             raise ValueError(f"JSON nesting exceeds the maximum depth of {max_depth}")
+        if current is None:
+            continue
         if isinstance(current, dict) and current:
             for key, child in reversed(list(current.items())):
                 stack.append((child, _json_path_for_key(json_path, key), depth + 1))
@@ -112,6 +142,47 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
             "leaf_count": len(blocks),
             "max_depth": observed_depth,
         },
+    )
+
+
+def _parse_jsonl(path: Path, title: str | None) -> NormalizedDocument:
+    blocks: list[NormalizedBlock] = []
+    offset = 0
+    record_count = 0
+    try:
+        with path.open("r", encoding="utf-8-sig") as source:
+            for line_number, raw_line in enumerate(source, start=1):
+                line = raw_line.strip()
+                if not line:
+                    continue
+                try:
+                    value = json.loads(
+                        line,
+                        object_pairs_hook=_reject_duplicate_json_keys,
+                        parse_constant=_reject_nonstandard_json_constant,
+                    )
+                except (json.JSONDecodeError, ValueError) as exc:
+                    raise ValueError(f"Invalid JSONL record at line {line_number}: {exc}") from exc
+                if value is None:
+                    continue
+                rendered = json.dumps(value, ensure_ascii=False, indent=2, allow_nan=False)
+                text = f"Record {record_count + 1} (line {line_number}):\n{rendered}"
+                blocks.append(
+                    NormalizedBlock(
+                        block_type="json",
+                        text=text,
+                        source_start=offset,
+                        section=f"JSONL record {record_count + 1}",
+                        json_path=f"$[{record_count}]",
+                    )
+                )
+                offset += len(text) + 1
+                record_count += 1
+    except UnicodeDecodeError as exc:
+        raise ValueError("JSONL document must be UTF-8 encoded") from exc
+    return NormalizedDocument(
+        ".jsonl", title, tuple(blocks),
+        {"root_type": "jsonl", "record_count": record_count, "leaf_count": record_count},
     )
 
 
@@ -185,8 +256,10 @@ def _parse_xlsx(path: Path, title: str | None) -> NormalizedDocument:
 
 def parse_document(path: Path, extension: str, *, title: str | None = None) -> NormalizedDocument:
     """Parse supported formats into a canonical block model with source coordinates."""
-    if extension == ".json":
+    if extension.lower() == ".json":
         return _parse_json(path, title)
+    if extension.lower() == ".jsonl":
+        return _parse_jsonl(path, title)
 
     if extension == ".pdf":
         reader = PdfReader(str(path))

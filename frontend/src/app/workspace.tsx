@@ -211,6 +211,18 @@ export default function Workspace() {
     }
   }
 
+  useEffect(() => {
+    if (!authenticated || !uploadJob || !["queued", "processing"].includes(uploadJob.status)) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      api<IngestionJob>(`/documents/jobs/${uploadJob.id}`).then((job) => {
+        if (!active) return;
+        setUploadJob(job);
+        setDocuments((items) => items.map((item) => item.id === job.document_id ? { ...item, status: job.status === "completed" ? "ready" : job.status } : item));
+      }).catch((reason) => { if (active) setError(reason instanceof Error ? reason.message : "Could not refresh ingestion status"); });
+    }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [authenticated, uploadJob?.id, uploadJob?.status]);
   async function previewDocument(documentId: string) {
     if (!authenticated) return;
     const previewWindow = window.open("about:blank", "_blank");
@@ -436,7 +448,7 @@ export default function Workspace() {
         <header className="topbar"><div className="breadcrumbs">Workspace <span>/</span> Overview</div><div className="topbar-actions"><span className="environment"><i className="live-dot" /> LIVE API</span><div className="user-avatar">U</div></div></header>
         <div className="content">
           <div className="eyebrow">KNOWLEDGE OPERATIONS</div>
-          <div className="page-heading"><div><h1>Your knowledge, connected.</h1><p>Manage permission-aware collections and retrieve evidence from your documents.</p></div><label className="primary-button upload-button">＋ Add documents<input type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.markdown,.json" onChange={uploadDocument} disabled={busy || !selectedCollectionId} /></label></div>
+          <div className="page-heading"><div><h1>Your knowledge, connected.</h1><p>Manage permission-aware collections and retrieve evidence from your documents.</p></div><label className="primary-button upload-button">＋ Add documents<input type="file" accept=".pdf,.docx,.xlsx,.txt,.md,.markdown,.json,.jsonl" onChange={uploadDocument} disabled={busy || !selectedCollectionId} /></label></div>
           {notice && <div className="success-notice" role="status">{notice}</div>}
           {error && <div className="error-notice" role="alert">{error}</div>}
           <div className="stats-grid">
@@ -464,9 +476,9 @@ export default function Workspace() {
           </div>
 
           <section className="panel-card section-card" id="documents">
-            <div className="panel-heading"><div><h2>Documents</h2><p>Upload PDF, DOCX, XLSX, TXT, Markdown or JSON files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
+            <div className="panel-heading"><div><h2>Documents</h2><p>Upload PDF, DOCX, XLSX, TXT, Markdown, JSON or JSONL files and inspect ingestion state.</p></div><span className="muted-label">{documents.length} ITEMS</span></div>
             {uploadJob && <div className="job-status"><span>Latest ingestion: <strong>{uploadJob.status}</strong>{uploadJob.error_message ? ` — ${uploadJob.error_message}` : ""}</span><button className="secondary-button" onClick={refreshJob}>Refresh status</button></div>}
-            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT, Markdown or JSON.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button><button className="small-link danger-link" onClick={() => void deleteDocument(item.id, item.title)}>Delete</button></div></div>)}</div>}
+            {documents.length === 0 ? <div className="empty-state"><strong>No documents in this collection</strong><p>Select a collection and upload PDF, DOCX, XLSX, TXT, Markdown, JSON or JSONL.</p></div> : <div className="data-list">{documents.map((item) => <div className="data-row" key={item.id}><span className="document-glyph">▧</span><span className="data-main"><strong>{item.title}</strong><small>{item.id}</small></span><span className={item.status === "ready" ? "status-pill ready" : "status-pill"}>{item.status}</span><div className="document-actions"><button className="small-link" onClick={() => void previewDocument(item.id)}>Preview</button><button className="small-link" onClick={() => void downloadDocument(item.id, item.title)}>Download</button><button className="small-link danger-link" onClick={() => void deleteDocument(item.id, item.title)}>Delete</button></div></div>)}</div>}
           </section>
 
           <section className="panel-card section-card" id="search">
@@ -474,12 +486,12 @@ export default function Workspace() {
             <label className="field-label">Question<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="What is our document retention policy?" onKeyDown={(event) => { if (event.key === "Enter") void runSearch(false); }} /></label>
             <div className="action-row"><button className="secondary-button" disabled={busy || !selectedCollectionId} onClick={() => void runSearch(false)}>Search evidence</button><button className="primary-button" disabled={busy || !selectedCollectionId} onClick={() => void runSearch(true)}>Generate grounded answer</button></div>
             {searchResult && <div className="result-block"><div className="result-meta">Mode: {searchResult.mode} · {searchResult.results.length} results · {searchResult.diagnostics.total_ms.toFixed(1)} ms · Reranked: {String(searchResult.diagnostics.reranked)}</div>{searchResult.results.map((hit) => <article className="evidence-card" key={hit.chunk_id}><strong>{hit.document_title ?? hit.source_filename ?? "Source"}</strong><small>{hit.source_filename} · pages {hit.page_start ?? "—"}–{hit.page_end ?? "—"}</small><p>{hit.content}</p></article>)}</div>}
-            {answerResult && <div className="answer-card"><div className="result-meta">{answerResult.abstained ? `Abstained: ${answerResult.reason ?? "insufficient evidence"}` : "Grounded answer"}</div><p>{answerResult.answer || "No answer was produced."}</p>{answerResult.citations.map((citation) => <div className="citation-row" key={citation.source_id}><strong>[{citation.source_id}]</strong> {citation.document_title ?? citation.source_filename} · pages {citation.page_start ?? "—"}–{citation.page_end ?? "—"}</div>)}</div>}
+            {answerResult && <div className="answer-card"><div className="result-meta">{answerResult.abstained ? `Abstained: ${answerResult.reason ?? "insufficient evidence"}` : "Grounded answer"}</div><p>{answerResult.answer || (answerResult.abstained ? "No relevant evidence was found in the selected documents. Check document ingestion and search diagnostics." : "The answer service returned an empty response. Please retry.")}</p>{answerResult.citations.map((citation) => <div className="citation-row" key={citation.source_id}><strong>[{citation.source_id}]</strong> {citation.document_title ?? citation.source_filename} · pages {citation.page_start ?? "—"}–{citation.page_end ?? "—"}</div>)}</div>}
           </section>
 
           <section className="panel-card section-card" id="history">
             <div className="panel-heading"><div><h2>Conversation history</h2><p>Saved conversations are private to the authenticated user in this tenant.</p></div></div>
-            <div className="history-layout"><div className="history-list">{conversations.map((item) => <button className="history-item" key={item.id} onClick={() => void openConversation(item.id)}><strong>{item.title}</strong><small>{item.message_count} messages</small></button>)}</div>{activeConversation && <div className="conversation-view"><h3>{activeConversation.title}</h3>{activeConversation.messages.map((message, index) => <article className="message-card" key={index}><strong>{message.role}</strong><p>{message.content}</p>{message.citations?.map((citation) => <small key={citation.source_id}>[{citation.source_id}] {citation.document_title ?? citation.source_filename}</small>)}</article>)}</div>}</div>
+            <div className="history-layout"><div className="history-list">{conversations.map((item) => <button className="history-item" key={item.id} onClick={() => void openConversation(item.id)}><strong>{item.title}</strong><small>{item.message_count} messages</small></button>)}</div>{activeConversation && <div className="conversation-view"><h3>{activeConversation.title}</h3>{activeConversation.messages.map((message, index) => <article className="message-card" key={index}><strong>{message.role}</strong><p>{message.content || (message.role === "assistant" ? "No answer text was saved for this message." : "")}</p>{message.citations?.map((citation) => <small key={citation.source_id}>[{citation.source_id}] {citation.document_title ?? citation.source_filename}</small>)}</article>)}</div>}</div>
           </section>
 
           <section className="panel-card section-card" id="administration">

@@ -59,7 +59,7 @@ async def answer(payload: AnswerRequest, session: SessionDep, context: TenantDep
     retrieval = await execute_search(payload, session, context)
     evidence = assemble_evidence(retrieval.results)
     if not evidence:
-        grounded_answer = ""
+        grounded_answer = "No relevant evidence was found in the selected documents. Check that document ingestion completed successfully and that the selected collection contains searchable content."
         grounded_citations: tuple[str, ...] = ()
         abstained = True
         reason = "no_retrieved_evidence"

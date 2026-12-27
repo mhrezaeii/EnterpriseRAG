@@ -279,3 +279,56 @@ def test_json_extension_and_content_type_are_registered() -> None:
 
     assert ".json" in SUPPORTED_EXTENSIONS
     assert "application/json" in CONTENT_TYPES[".json"]
+
+
+def test_jsonl_parser_preserves_records_unicode_and_line_numbers(tmp_path: Path) -> None:
+    source = tmp_path / "chat.jsonl"
+    source.write_text(
+        '{"role":"user","content":"سلام"}\n\n{"role":"assistant","content":"درود"}\n',
+        encoding="utf-8",
+    )
+    normalized = parse_document(source, ".jsonl", title="chat")
+    assert normalized.source_format == ".jsonl"
+    assert normalized.metadata["record_count"] == 2
+    assert len(normalized.blocks) == 2
+    assert '"content": "سلام"' in normalized.blocks[0].text
+    assert normalized.blocks[1].section == "JSONL record 2"
+
+
+def test_jsonl_parser_reports_invalid_record_line(tmp_path: Path) -> None:
+    import pytest
+    source = tmp_path / "broken.jsonl"
+    source.write_text('{"ok":true}\n{invalid}\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="line 2"):
+        parse_document(source, ".jsonl")
+
+
+def test_json_parser_omits_null_values_from_searchable_blocks(tmp_path: Path) -> None:
+    source = tmp_path / "nullable.json"
+    source.write_text(
+        '{"visible":"keep me","empty":null,"items":[null,"also keep"]}',
+        encoding="utf-8",
+    )
+    normalized = parse_document(source, ".json")
+    assert len(normalized.blocks) == 2
+    assert all("null" not in block.text for block in normalized.blocks)
+
+
+def test_jsonl_extension_and_content_types_are_registered() -> None:
+    from app.services.document_parser import CONTENT_TYPES, SUPPORTED_EXTENSIONS
+
+    assert ".jsonl" in SUPPORTED_EXTENSIONS
+    assert "application/x-ndjson" in CONTENT_TYPES[".jsonl"]
+
+
+def test_json_top_level_record_array_keeps_each_object_intact(tmp_path: Path) -> None:
+    source = tmp_path / "conversations.json"
+    source.write_text(
+        '[{"messages":[{"role":"user","content":"سلام"},{"role":"assistant","content":"درود"}]}]',
+        encoding="utf-8",
+    )
+    normalized = parse_document(source, ".json")
+    assert normalized.metadata["record_count"] == 1
+    assert len(normalized.blocks) == 1
+    assert '"role": "user"' in normalized.blocks[0].text
+    assert '"role": "assistant"' in normalized.blocks[0].text
