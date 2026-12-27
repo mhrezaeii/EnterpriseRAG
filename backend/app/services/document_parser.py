@@ -20,7 +20,9 @@ CONTENT_TYPES = {
     ".md": {"text/markdown", "text/plain"},
     ".markdown": {"text/markdown", "text/plain"},
     ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+    ".json": {"application/json"},
 }
+MAX_JSON_DEPTH = 64
 
 
 def _cell_text(value: object) -> str:
@@ -30,7 +32,6 @@ def _cell_text(value: object) -> str:
     if callable(isoformat):
         return isoformat()
     return str(value).strip()
-
 
 
 def _reject_duplicate_json_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
@@ -90,7 +91,7 @@ def _parse_json(path: Path, title: str | None) -> NormalizedDocument:
             if isinstance(current, str)
             else json.dumps(current, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
         )
-        text = f"JSON path: {json_path}\\nValue: {rendered_value}"
+        text = f"JSON path: {json_path}\nValue: {rendered_value}"
         blocks.append(
             NormalizedBlock(
                 block_type="json",
