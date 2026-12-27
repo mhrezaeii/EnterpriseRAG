@@ -18,6 +18,9 @@ async function registerOrganization(
   );
   await page.getByRole("button", { name: "Create account" }).click();
   const registerRequest = await registerRequestPromise;
+  const registerResponsePromise = page.waitForResponse((response) =>
+    response.url().endsWith("/api/session/register") && response.request().method() === "POST"
+  );
   const registerPayload = registerRequest.postDataJSON();
   expect(registerPayload).toEqual(expect.objectContaining({
     email: `e2e-${suffix}@example.com`,
@@ -26,6 +29,12 @@ async function registerOrganization(
   expect(registerPayload).not.toHaveProperty("organization_slug");
   expect(registerPayload).not.toHaveProperty("tenant_id");
   expect(registerPayload).not.toHaveProperty("tenant_slug");
+  const registerResponse = await registerResponsePromise;
+  expect(registerResponse.status()).toBe(201);
+  const registerBody = await registerResponse.json();
+  expect(registerBody).toHaveProperty("user.email", `e2e-${suffix}@example.com`);
+  expect(registerBody).not.toHaveProperty("tenant_id");
+  expect(registerBody).not.toHaveProperty("tenant_slug");
   await expect(page.getByText("Authenticated workspace")).toBeVisible();
 }
 
