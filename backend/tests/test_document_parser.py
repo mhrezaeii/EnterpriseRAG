@@ -268,7 +268,7 @@ def test_json_parser_enforces_maximum_nesting_depth(tmp_path: Path) -> None:
     from app.services.document_parser import MAX_JSON_DEPTH
 
     source = tmp_path / "deep.json"
-    source.write_text('{"a":' * (MAX_JSON_DEPTH + 1) + '"value"' + '}' * (MAX_JSON_DEPTH + 1), encoding="utf-8")
+    source.write_text('{"a":' * (MAX_JSON_DEPTH + 1) + '"value"' + "}" * (MAX_JSON_DEPTH + 1), encoding="utf-8")
 
     with pytest.raises(ValueError, match="maximum depth"):
         parse_document(source, ".json")
