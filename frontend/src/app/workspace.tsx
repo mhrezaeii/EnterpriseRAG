@@ -27,7 +27,7 @@ export default function Workspace() {
   const [authenticated, setAuthenticated] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [tenantId, setTenantId] = useState("");
+  const [tenantSlug, setTenantSlug] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [organizationName, setOrganizationName] = useState("");
   const [organizationSlug, setOrganizationSlug] = useState("");
@@ -53,17 +53,16 @@ export default function Workspace() {
   const [answerResult, setAnswerResult] = useState<AnswerResult | null>(null);
   const [activeConversation, setActiveConversation] = useState<{ title: string; messages: { role: string; content: string; citations?: Citation[] }[] } | null>(null);
 
-  async function signIn(nextTenantId = tenantId) {
+  async function signIn(tenant: { tenant_id?: string; tenant_slug?: string }) {
     const result = await fetch("/api/session/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password, tenant_id: nextTenantId }),
+      body: JSON.stringify({ email, password, ...tenant }),
       credentials: "same-origin",
     });
     const payload = await result.json().catch(() => ({}));
     if (!result.ok) throw new Error(payload.detail ?? "Sign in failed");
     setAuthenticated(true);
-    setTenantId(nextTenantId);
     setError("");
     setNotice("Signed in with a secure HttpOnly session.");
   }
@@ -88,9 +87,9 @@ export default function Workspace() {
         });
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.detail ?? "Registration failed");
-        await signIn(payload.tenant_id);
+        await signIn({ tenant_id: payload.tenant_id });
       } else {
-        await signIn();
+        await signIn({ tenant_slug: tenantSlug.trim().toLowerCase() });
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Authentication failed");
@@ -399,7 +398,7 @@ export default function Workspace() {
           <form onSubmit={submitAuth} className="form-stack">
             <label>Email<input type="email" required value={email} onChange={(event) => setEmail(event.target.value)} autoComplete="email" /></label>
             <label>Password<input type="password" required minLength={registerMode ? 12 : 1} value={password} onChange={(event) => setPassword(event.target.value)} autoComplete={registerMode ? "new-password" : "current-password"} /></label>
-            {!registerMode && <label>Organization ID<input required value={tenantId} onChange={(event) => setTenantId(event.target.value)} placeholder="UUID from your organization administrator" /></label>}
+            {!registerMode && <label>Organization slug<input required value={tenantSlug} onChange={(event) => setTenantSlug(event.target.value)} placeholder="e.g. dazho" autoCapitalize="none" autoCorrect="off" /></label>}
             {registerMode && <>
               <label>Your name<input required value={displayName} onChange={(event) => setDisplayName(event.target.value)} /></label>
               <label>Organization name<input required value={organizationName} onChange={(event) => setOrganizationName(event.target.value)} /></label>
