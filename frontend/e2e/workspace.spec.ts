@@ -13,8 +13,19 @@ async function registerOrganization(
   await page.getByLabel("Password").fill("e2e-strong-password-2026");
   await page.getByLabel("Your name").fill("E2E User");
   await page.getByLabel("Organization name").fill(`E2E Organization ${suffix}`);
-  await page.getByLabel("Organization slug").fill(`e2e-org-${suffix}`);
+  const registerRequestPromise = page.waitForRequest((request) =>
+    request.url().endsWith("/api/session/register") && request.method() === "POST"
+  );
   await page.getByRole("button", { name: "Create account" }).click();
+  const registerRequest = await registerRequestPromise;
+  const registerPayload = registerRequest.postDataJSON();
+  expect(registerPayload).toEqual(expect.objectContaining({
+    email: `e2e-${suffix}@example.com`,
+    organization_name: `E2E Organization ${suffix}`,
+  }));
+  expect(registerPayload).not.toHaveProperty("organization_slug");
+  expect(registerPayload).not.toHaveProperty("tenant_id");
+  expect(registerPayload).not.toHaveProperty("tenant_slug");
   await expect(page.getByText("Authenticated workspace")).toBeVisible();
 }
 
@@ -26,6 +37,21 @@ test("register, ingest, search and isolate organization data", async ({ page }) 
   expect(sessionCookie?.httpOnly).toBe(true);
   expect(await page.evaluate(() => document.cookie)).not.toContain("enterprise_rag_session");
   await page.reload();
+  await expect(page.getByText("Authenticated workspace")).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page.getByLabel("Email").fill(`e2e-${suffix}@example.com`);
+  await page.getByLabel("Password").fill("e2e-strong-password-2026");
+  const loginRequestPromise = page.waitForRequest((request) =>
+    request.url().endsWith("/api/session/login") && request.method() === "POST"
+  );
+  await page.getByRole("button", { name: "Sign in" }).click();
+  const loginRequest = await loginRequestPromise;
+  const loginPayload = loginRequest.postDataJSON();
+  expect(loginPayload).toEqual({
+    email: `e2e-${suffix}@example.com`,
+    password: "e2e-strong-password-2026",
+  });
   await expect(page.getByText("Authenticated workspace")).toBeVisible();
 
   await page.getByLabel("Collection name").fill("E2E Policies");
