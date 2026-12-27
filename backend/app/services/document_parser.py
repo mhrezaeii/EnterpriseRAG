@@ -18,6 +18,7 @@ CONTENT_TYPES = {
     ".docx": {"application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
     ".txt": {"text/plain"},
     ".md": {"text/markdown", "text/plain"},
+    ".markdown": {"text/markdown", "text/plain"},
     ".xlsx": {"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
     ".json": {"application/json"},
 }
@@ -195,7 +196,7 @@ def parse_document(path: Path, extension: str, *, title: str | None = None) -> N
     if extension == ".xlsx":
         return _parse_xlsx(path, title)
     text = path.read_text(encoding="utf-8-sig")
-    blocks = (NormalizedBlock("markdown" if extension == ".md" else "text", text),) if text else ()
+    blocks = (NormalizedBlock("markdown" if extension in {".md", ".markdown"} else "text", text),) if text else ()
     return NormalizedDocument(extension, title, blocks)
 
 
