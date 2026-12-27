@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { isSameOriginRequest } from "@/lib/security/same-origin";
 
 const API_BASE = (process.env.ENTERPRISERAG_API_INTERNAL_URL ?? "http://localhost:8000/api/v1").replace(/\/+$/, "");
 
 export async function POST(request: NextRequest) {
-  const origin = request.headers.get("origin");
-  if (origin !== request.nextUrl.origin) {
+  if (!isSameOriginRequest(request)) {
     return NextResponse.json({ detail: "Cross-origin request rejected" }, { status: 403 });
   }
 
